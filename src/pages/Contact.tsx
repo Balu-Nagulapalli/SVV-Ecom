@@ -38,7 +38,6 @@ export default function Contact() {
 
     setIsSubmitting(true);
 
-    // Simulate API call
     await new Promise((resolve) => setTimeout(resolve, 1000));
 
     toast.success("Message sent successfully!");
@@ -140,10 +139,7 @@ export default function Contact() {
 
               <div className="flex gap-3">
                 <Mail />
-                <a
-                  href="mailto:contact@svvstores.com"
-                  className="underline"
-                >
+                <a href="mailto:contact@svvstores.com" className="underline">
                   contact@svvstores.com
                 </a>
               </div>
@@ -171,11 +167,12 @@ export default function Contact() {
             </CardHeader>
             <CardContent className="p-0">
               <iframe
-                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3824.3686001475176!2d82.08888619999999!3d16.557943899999998"
+                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3824.368600461176!2d82.08631127519203!3d16.557943884194632!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a37fb7f1b94142d%3A0x5d24845fa4662bb7!2sSri%20Veera%20Venkateswara%20Fancy%20and%20General%20Stores!5e0!3m2!1sen!2sin!4v1710000000000"
                 width="100%"
                 height="300"
                 style={{ border: 0 }}
                 loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
                 title="Store Location"
               ></iframe>
             </CardContent>
