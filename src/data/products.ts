@@ -10,40 +10,142 @@ import waterTapImg from "@/assets/products/water-tap.jpg";
 import sandalsImg from "@/assets/products/sandals.jpg";
 
 export const products: Product[] = [
-  // Fancy Items
+  // Fancy Bangles
   {
-    id: "f1",
-    name: "Decorative Wall Clock",
-    category: "Fancy Items",
-    price: 450,
+    id: "fb1",
+    name: "Designer Fancy Bangles Set",
+    category: "Fancy Bangles",
+    price: 350,
     image: wallClockImg,
-    description: "Beautiful decorative wall clock for home"
+    description: "Beautiful designer fancy bangles set of 6"
   },
   {
-    id: "f2",
+    id: "fb2",
+    name: "Stone Work Bangles",
+    category: "Fancy Bangles",
+    price: 450,
+    image: wallClockImg,
+    description: "Elegant stone work bangles with intricate design"
+  },
+  {
+    id: "fb3",
+    name: "Thread Bangles Set",
+    category: "Fancy Bangles",
+    price: 280,
+    image: wallClockImg,
+    description: "Colorful thread bangles set of 12"
+  },
+  {
+    id: "fb4",
+    name: "Pearl Bangles Collection",
+    category: "Fancy Bangles",
+    price: 520,
+    image: wallClockImg,
+    description: "Premium pearl studded bangles"
+  },
+
+  // 1 Gram Bangles
+  {
+    id: "1g1",
+    name: "1 Gram Gold Bangles Set",
+    category: "1 Gram Bangles",
+    price: 850,
+    image: photoFramesImg,
+    description: "Traditional 1 gram gold plated bangles set of 2"
+  },
+  {
+    id: "1g2",
+    name: "1 Gram Antique Bangles",
+    category: "1 Gram Bangles",
+    price: 750,
+    image: photoFramesImg,
+    description: "Antique finish 1 gram gold bangles"
+  },
+  {
+    id: "1g3",
+    name: "1 Gram Temple Bangles",
+    category: "1 Gram Bangles",
+    price: 950,
+    image: photoFramesImg,
+    description: "Temple design 1 gram gold bangles"
+  },
+  {
+    id: "1g4",
+    name: "1 Gram Kada Set",
+    category: "1 Gram Bangles",
+    price: 680,
+    image: photoFramesImg,
+    description: "Heavy 1 gram gold kada pair"
+  },
+
+  // Glassware Gifts
+  {
+    id: "gg1",
+    name: "Crystal Glass Set",
+    category: "Glassware Gifts",
+    price: 680,
+    image: flowerVaseImg,
+    description: "Premium crystal glass set of 6 for gifting"
+  },
+  {
+    id: "gg2",
+    name: "Decorative Glass Vase",
+    category: "Glassware Gifts",
+    price: 450,
+    image: flowerVaseImg,
+    description: "Elegant decorative glass vase for home"
+  },
+  {
+    id: "gg3",
+    name: "Glass Bowl Gift Set",
+    category: "Glassware Gifts",
+    price: 550,
+    image: flowerVaseImg,
+    description: "Beautiful glass bowl set with gift packing"
+  },
+  {
+    id: "gg4",
+    name: "Wine Glass Gift Box",
+    category: "Glassware Gifts",
+    price: 780,
+    image: flowerVaseImg,
+    description: "Premium wine glasses set of 4 in gift box"
+  },
+
+  // Frame Gifts
+  {
+    id: "fg1",
     name: "Photo Frame Set",
-    category: "Fancy Items",
+    category: "Frame Gifts",
     price: 350,
     image: photoFramesImg,
     description: "Set of 3 elegant photo frames"
   },
   {
-    id: "f3",
-    name: "Flower Vase",
-    category: "Fancy Items",
-    price: 280,
-    image: flowerVaseImg,
-    description: "Ceramic flower vase with modern design"
+    id: "fg2",
+    name: "Decorative Wall Clock Frame",
+    category: "Frame Gifts",
+    price: 480,
+    image: wallClockImg,
+    description: "Wall clock with decorative frame design"
   },
   {
-    id: "f4",
-    name: "Decorative Mirror",
-    category: "Fancy Items",
-    price: 550,
-    image: wallClockImg,
-    description: "Round decorative mirror with golden frame"
+    id: "fg3",
+    name: "God Photo Frame",
+    category: "Frame Gifts",
+    price: 380,
+    image: photoFramesImg,
+    description: "Beautiful religious photo frame with LED"
   },
-  
+  {
+    id: "fg4",
+    name: "Collage Photo Frame",
+    category: "Frame Gifts",
+    price: 520,
+    image: photoFramesImg,
+    description: "Multi-photo collage frame for memories"
+  },
+
   // Stationery
   {
     id: "s1",
@@ -182,7 +284,10 @@ export const products: Product[] = [
 ];
 
 export const categories = [
-  { name: "Fancy Items", icon: "✨", color: "category-fancy" },
+  { name: "Fancy Bangles", icon: "💍", color: "category-fancy" },
+  { name: "1 Gram Bangles", icon: "✨", color: "category-fancy" },
+  { name: "Glassware Gifts", icon: "🥂", color: "category-fancy" },
+  { name: "Frame Gifts", icon: "🖼️", color: "category-fancy" },
   { name: "Stationery", icon: "📝", color: "category-stationery" },
   { name: "Electrical Items", icon: "💡", color: "category-electrical" },
   { name: "Plumbing Items", icon: "🔧", color: "category-plumbing" },
