@@ -1,30 +1,30 @@
-import { Link } from 'react-router-dom';
-import { ArrowRight, ShoppingBag, Phone, Truck, Shield } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { categories } from '@/data/products';
-import heroImage from '@/assets/hero-store.jpg';
+import { Link } from "react-router-dom";
+import { ArrowRight, ShoppingBag, Phone, Truck, Shield } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { categories } from "@/data/products";
+import heroImage from "@/assets/hero-store.jpg";
 
 const features = [
   {
     icon: ShoppingBag,
-    title: 'Wide Selection',
-    description: 'From fancy items to footwear, we have everything you need',
+    title: "Wide Selection",
+    description: "Fancy items, Stationery, Electrical, Plumbing and Footwear in one place",
   },
   {
     icon: Shield,
-    title: 'Quality Products',
-    description: 'We source only the best quality products for our customers',
+    title: "Quality Products",
+    description: "We provide good quality products at affordable prices",
   },
   {
     icon: Truck,
-    title: 'Home Delivery',
-    description: 'Convenient delivery options for bulk orders',
+    title: "Home Delivery",
+    description: "Delivery available for bulk and local orders",
   },
   {
     icon: Phone,
-    title: 'Easy Contact',
-    description: 'Reach us via WhatsApp or phone anytime',
+    title: "Easy Contact",
+    description: "Order easily through WhatsApp or phone call",
   },
 ];
 
@@ -33,37 +33,41 @@ export default function Home() {
     <div>
       {/* Hero Section */}
       <section className="relative min-h-[500px] md:min-h-[600px] flex items-center">
-        {/* Background Image */}
         <div className="absolute inset-0 z-0">
           <img
             src={heroImage}
-            alt="Store Interior"
+            alt="Store"
             className="w-full h-full object-cover"
           />
           <div className="absolute inset-0 hero-gradient opacity-85" />
         </div>
-        
-        {/* Content */}
+
         <div className="container-custom relative z-10">
           <div className="max-w-3xl mx-auto text-center text-primary-foreground">
-            <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold mb-6 leading-tight animate-fade-in drop-shadow-lg">
-              Welcome to Sri Veera Venkateswara Fancy and General Stores
+            <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold mb-6">
+              Sri Veera Venkateswara Fancy and General Stores
             </h1>
-            <p className="text-lg md:text-xl text-primary-foreground/95 mb-8 animate-fade-in drop-shadow">
-              Your One-Stop Shop for Bangles, Gifts, Stationery, Electrical, Plumbing & Footwear
+
+            <p className="text-lg md:text-xl mb-8">
+              Your One-Stop Shop for Fancy Items, Stationery, Electrical, Plumbing & Footwear
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center animate-fade-in">
+
+            <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link to="/products">
-                <Button size="lg" variant="secondary" className="w-full sm:w-auto gap-2 shadow-lg">
-                  View Products
-                  <ArrowRight className="h-4 w-4" />
+                <Button size="lg" variant="secondary" className="gap-2">
+                  View Products <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
-              <Link to="/contact">
-                <Button size="lg" variant="outline" className="w-full sm:w-auto border-primary-foreground/50 text-primary-foreground hover:bg-primary-foreground/10 shadow-lg">
-                  Contact Us
+
+              {/* WhatsApp Order Button */}
+              <a
+                href="https://wa.me/919542071259?text=Hi%20I%20want%20to%20order%20from%20Sri%20Veera%20Venkateswara%20Fancy%20and%20General%20Stores"
+                target="_blank"
+              >
+                <Button size="lg" variant="outline">
+                  Order on WhatsApp
                 </Button>
-              </Link>
+              </a>
             </div>
           </div>
         </div>
@@ -73,27 +77,24 @@ export default function Home() {
       <section className="section-padding bg-background">
         <div className="container-custom">
           <div className="text-center mb-12">
-            <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-4">
+            <h2 className="text-2xl md:text-3xl font-bold mb-4">
               Our Product Categories
             </h2>
-            <p className="text-muted-foreground max-w-2xl mx-auto">
-              Explore our wide range of products across five main categories
+            <p className="text-muted-foreground">
+              We provide all daily use items in one store
             </p>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 md:gap-6">
-            {categories.map((category, index) => (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
+            {categories.map((category) => (
               <Link
                 key={category.name}
                 to={`/products?category=${encodeURIComponent(category.name)}`}
-                className="group"
               >
-                <Card className="card-hover h-full border-2 hover:border-primary/50">
+                <Card className="h-full">
                   <CardContent className="p-6 text-center">
                     <div className="text-4xl mb-3">{category.icon}</div>
-                    <h3 className="font-semibold text-foreground group-hover:text-primary transition-colors">
-                      {category.name}
-                    </h3>
+                    <h3 className="font-semibold">{category.name}</h3>
                   </CardContent>
                 </Card>
               </Link>
@@ -106,23 +107,23 @@ export default function Home() {
       <section className="section-padding bg-secondary">
         <div className="container-custom">
           <div className="text-center mb-12">
-            <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-4">
-              Why Choose Us?
+            <h2 className="text-2xl md:text-3xl font-bold mb-4">
+              Why Choose Our Store?
             </h2>
-            <p className="text-muted-foreground max-w-2xl mx-auto">
-              We're committed to providing the best shopping experience
+            <p className="text-muted-foreground">
+              Best service and best products for customers
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {features.map((feature, index) => (
-              <Card key={feature.title} className="card-hover border-0 shadow-md">
+            {features.map((feature) => (
+              <Card key={feature.title}>
                 <CardContent className="p-6 text-center">
-                  <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <feature.icon className="h-6 w-6 text-primary" />
-                  </div>
-                  <h3 className="font-semibold text-foreground mb-2">{feature.title}</h3>
-                  <p className="text-sm text-muted-foreground">{feature.description}</p>
+                  <feature.icon className="h-6 w-6 mx-auto mb-3 text-primary" />
+                  <h3 className="font-semibold mb-2">{feature.title}</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {feature.description}
+                  </p>
                 </CardContent>
               </Card>
             ))}
@@ -133,13 +134,13 @@ export default function Home() {
       {/* CTA Section */}
       <section className="section-padding bg-background">
         <div className="container-custom">
-          <Card className="hero-gradient border-0">
+          <Card>
             <CardContent className="p-8 md:p-12 text-center">
-              <h2 className="text-2xl md:text-3xl font-bold text-primary-foreground mb-4">
+              <h2 className="text-2xl md:text-3xl font-bold mb-4">
                 Visit Our Store Today!
               </h2>
-              <p className="text-primary-foreground/90 mb-6 max-w-2xl mx-auto">
-                Experience our wide selection of products in person. Our friendly staff is ready to help you find exactly what you need.
+              <p className="mb-6">
+                We welcome you to visit our store and explore a wide range of Fancy, Stationery, Electrical, Plumbing and Footwear items.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Link to="/gallery">
@@ -148,8 +149,8 @@ export default function Home() {
                   </Button>
                 </Link>
                 <Link to="/contact">
-                  <Button size="lg" variant="outline" className="border-primary-foreground/30 text-primary-foreground hover:bg-primary-foreground/10">
-                    Get Directions
+                  <Button size="lg" variant="outline">
+                    Contact Us
                   </Button>
                 </Link>
               </div>

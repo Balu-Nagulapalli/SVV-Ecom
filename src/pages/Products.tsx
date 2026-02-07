@@ -1,10 +1,12 @@
 import { useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search, ShoppingCart as CartIcon } from 'lucide-react';
+
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+
 import { products, categories } from '@/data/products';
 import { useCart } from '@/contexts/CartContext';
 
@@ -16,21 +18,30 @@ export default function Products() {
   const selectedCategory = searchParams.get('category') || 'All';
 
   const filteredProducts = useMemo(() => {
-    return products.filter(product => {
-      const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
-      const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        product.description.toLowerCase().includes(searchQuery.toLowerCase());
+    return products.filter((product) => {
+      const matchesCategory =
+        selectedCategory === 'All' || product.category === selectedCategory;
+
+      const matchesSearch =
+        product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (product.description || '')
+          .toLowerCase()
+          .includes(searchQuery.toLowerCase());
+
       return matchesCategory && matchesSearch;
     });
-  }, [selectedCategory, searchQuery]);
+  }, [products, selectedCategory, searchQuery]);
 
   const handleCategoryChange = (category: string) => {
+    const newParams = new URLSearchParams(searchParams);
+
     if (category === 'All') {
-      searchParams.delete('category');
+      newParams.delete('category');
     } else {
-      searchParams.set('category', category);
+      newParams.set('category', category);
     }
-    setSearchParams(searchParams);
+
+    setSearchParams(newParams);
   };
 
   return (
@@ -73,10 +84,13 @@ export default function Products() {
             >
               All Products
             </Badge>
-            {categories.map(category => (
+
+            {categories.map((category) => (
               <Badge
                 key={category.name}
-                variant={selectedCategory === category.name ? 'default' : 'outline'}
+                variant={
+                  selectedCategory === category.name ? 'default' : 'outline'
+                }
                 className="cursor-pointer hover:bg-primary/90 transition-colors"
                 onClick={() => handleCategoryChange(category.name)}
               >
@@ -92,16 +106,23 @@ export default function Products() {
         <div className="container-custom">
           {filteredProducts.length === 0 ? (
             <div className="text-center py-12">
-              <p className="text-muted-foreground text-lg">No products found matching your criteria.</p>
+              <p className="text-muted-foreground text-lg">
+                No products found matching your criteria.
+              </p>
             </div>
           ) : (
             <>
               <p className="text-sm text-muted-foreground mb-6">
-                Showing {filteredProducts.length} product{filteredProducts.length !== 1 ? 's' : ''}
+                Showing {filteredProducts.length} product
+                {filteredProducts.length !== 1 ? 's' : ''}
               </p>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                {filteredProducts.map(product => (
-                  <Card key={product.id} className="card-hover overflow-hidden group">
+                {filteredProducts.map((product) => (
+                  <Card
+                    key={product.id}
+                    className="card-hover overflow-hidden group"
+                  >
                     <div className="aspect-square bg-secondary relative overflow-hidden">
                       <img
                         src={product.image}
@@ -112,17 +133,21 @@ export default function Products() {
                         {product.category.split(' ')[0]}
                       </Badge>
                     </div>
+
                     <CardContent className="p-4">
                       <h3 className="font-semibold text-foreground mb-1 line-clamp-1">
                         {product.name}
                       </h3>
+
                       <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
                         {product.description}
                       </p>
+
                       <div className="flex items-center justify-between">
                         <span className="text-lg font-bold text-primary">
                           ₹{product.price}
                         </span>
+
                         <Button
                           size="sm"
                           onClick={() => addToCart(product)}
