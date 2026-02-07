@@ -6,10 +6,10 @@ import { useCart } from '@/contexts/CartContext';
 
 const navLinks = [
   { to: '/', label: 'Home' },
-  { to: '/about', label: 'About Us' },
   { to: '/products', label: 'Products' },
   { to: '/gallery', label: 'Gallery' },
   { to: '/contact', label: 'Contact' },
+  { to: '/about', label: 'About Us' },
 ];
 
 export function Header() {

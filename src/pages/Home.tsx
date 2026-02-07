@@ -50,7 +50,7 @@ export default function Home() {
               Welcome to Sri Veera Venkateswara Fancy and General Stores
             </h1>
             <p className="text-lg md:text-xl text-primary-foreground/95 mb-8 animate-fade-in drop-shadow">
-              Your One-Stop Shop for Fancy, Stationery, Electrical, Plumbing & Footwear
+              Your One-Stop Shop for Bangles, Gifts, Stationery, Electrical, Plumbing & Footwear
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center animate-fade-in">
               <Link to="/products">
