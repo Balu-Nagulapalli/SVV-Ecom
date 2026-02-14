@@ -1,70 +1,90 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
-import { Product, CartItem } from '@/types/product';
-import { toast } from 'sonner';
+import { createContext, useContext, useEffect, useState, ReactNode } from "react"
+import { toast } from "sonner"
 
-interface CartContextType {
-  items: CartItem[];
-  addToCart: (product: Product) => void;
-  removeFromCart: (productId: string) => void;
-  updateQuantity: (productId: string, quantity: number) => void;
-  clearCart: () => void;
-  totalItems: number;
-  totalPrice: number;
+export interface Product {
+  id: string // ✅ uuid
+  name: string
+  price: number
+  image_url: string
+  category: string
+  description: string
+  stock?: number
 }
 
-const CartContext = createContext<CartContextType | undefined>(undefined);
+export interface CartItem extends Product {
+  quantity: number
+}
+
+interface CartContextType {
+  items: CartItem[]
+  addToCart: (product: Product) => void
+  removeFromCart: (productId: string) => void // ✅ string
+  updateQuantity: (productId: string, quantity: number) => void // ✅ string
+  clearCart: () => void
+  totalItems: number
+  totalPrice: number
+}
+
+const CartContext = createContext<CartContextType | undefined>(undefined)
+
+// ✅ IMPORTANT: change key so old broken data doesn't crash after type change
+const CART_STORAGE_KEY = "svvf_cart_items_v2"
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([]);
+  const [items, setItems] = useState<CartItem[]>(() => {
+    try {
+      const stored = localStorage.getItem(CART_STORAGE_KEY)
+      if (!stored) return []
+      const parsed = JSON.parse(stored)
+
+      // ✅ basic safety validation
+      if (!Array.isArray(parsed)) return []
+
+      return parsed.filter((x: any) => typeof x?.id === "string")
+    } catch {
+      return []
+    }
+  })
+
+  useEffect(() => {
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items))
+  }, [items])
 
   const addToCart = (product: Product) => {
-    setItems(currentItems => {
-      const existingItem = currentItems.find(item => item.id === product.id);
-      
-      if (existingItem) {
-        toast.success(`Updated ${product.name} quantity in cart`);
-        return currentItems.map(item =>
-          item.id === product.id
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
-        );
+    setItems((prev) => {
+      const found = prev.find((p) => p.id === product.id)
+
+      if (found) {
+        toast.success(`Updated ${product.name}`)
+        return prev.map((p) =>
+          p.id === product.id ? { ...p, quantity: p.quantity + 1 } : p
+        )
       }
-      
-      toast.success(`Added ${product.name} to cart`);
-      return [...currentItems, { ...product, quantity: 1 }];
-    });
-  };
+
+      toast.success(`Added ${product.name}`)
+      return [...prev, { ...product, quantity: 1 }]
+    })
+  }
 
   const removeFromCart = (productId: string) => {
-    setItems(currentItems => {
-      const item = currentItems.find(i => i.id === productId);
-      if (item) {
-        toast.info(`Removed ${item.name} from cart`);
-      }
-      return currentItems.filter(item => item.id !== productId);
-    });
-  };
+    setItems((prev) => prev.filter((p) => p.id !== productId))
+  }
 
   const updateQuantity = (productId: string, quantity: number) => {
-    if (quantity < 1) {
-      removeFromCart(productId);
-      return;
-    }
-    
-    setItems(currentItems =>
-      currentItems.map(item =>
-        item.id === productId ? { ...item, quantity } : item
-      )
-    );
-  };
+    if (quantity < 1) return removeFromCart(productId)
+
+    setItems((prev) =>
+      prev.map((p) => (p.id === productId ? { ...p, quantity } : p))
+    )
+  }
 
   const clearCart = () => {
-    setItems([]);
-    toast.info('Cart cleared');
-  };
+    setItems([])
+    toast.info("Cart cleared")
+  }
 
-  const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
-  const totalPrice = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const totalItems = items.reduce((s, i) => s + i.quantity, 0)
+  const totalPrice = items.reduce((s, i) => s + i.price * i.quantity, 0)
 
   return (
     <CartContext.Provider
@@ -80,13 +100,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     >
       {children}
     </CartContext.Provider>
-  );
+  )
 }
 
 export function useCart() {
-  const context = useContext(CartContext);
-  if (context === undefined) {
-    throw new Error('useCart must be used within a CartProvider');
-  }
-  return context;
+  const ctx = useContext(CartContext)
+  if (!ctx) throw new Error("useCart must be inside CartProvider")
+  return ctx
 }

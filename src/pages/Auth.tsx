@@ -1,233 +1,198 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Mail, Lock, User } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { toast } from 'sonner';
+import { useEffect, useMemo, useState } from "react"
+import { useNavigate } from "react-router-dom"
+import { supabase } from "@/lib/supabase"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { toast } from "sonner"
+import { Eye, EyeOff, LogIn, UserPlus } from "lucide-react"
+
+type Mode = "login" | "register"
 
 export default function Auth() {
-  const navigate = useNavigate();
-  const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const navigate = useNavigate()
 
-  const [loginData, setLoginData] = useState({ email: '', password: '' });
-  const [registerData, setRegisterData] = useState({
-    name: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
-  });
+  const [mode, setMode] = useState<Mode>("login")
+  const [fullName, setFullName] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
+  const [loading, setLoading] = useState(false)
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (!loginData.email.trim() || !loginData.password.trim()) {
-      toast.error('Please fill in all fields');
-      return;
+  // ✅ MUST be inside component
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const desc = params.get("error_description")
+    if (desc) toast.error(decodeURIComponent(desc.replace(/\+/g, " ")))
+  }, [])
+
+  const title = useMemo(() => (mode === "login" ? "Welcome back" : "Create your account"), [mode])
+  const subtitle = useMemo(
+    () =>
+      mode === "login"
+        ? "Login to continue shopping and manage your orders."
+        : "Register using your email. You’ll confirm via email before login.",
+    [mode]
+  )
+
+  const validate = () => {
+    if (mode === "register" && !fullName.trim()) {
+      toast.error("Full Name is required")
+      return false
     }
-
-    setIsLoading(true);
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    toast.success('Login successful! Welcome back.');
-    setIsLoading(false);
-    navigate('/');
-  };
-
-  const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (!registerData.name.trim() || !registerData.email.trim() || 
-        !registerData.password.trim() || !registerData.confirmPassword.trim()) {
-      toast.error('Please fill in all fields');
-      return;
+    if (!email.trim() || !password) {
+      toast.error("Email and password are required")
+      return false
     }
-
-    if (registerData.password !== registerData.confirmPassword) {
-      toast.error('Passwords do not match');
-      return;
+    if (password.length < 6) {
+      toast.error("Password must be at least 6 characters")
+      return false
     }
-
-    if (registerData.password.length < 6) {
-      toast.error('Password must be at least 6 characters');
-      return;
+    if (mode === "register") {
+      if (!confirmPassword) {
+        toast.error("Please confirm your password")
+        return false
+      }
+      if (password !== confirmPassword) {
+        toast.error("Passwords do not match")
+        return false
+      }
     }
+    return true
+  }
 
-    setIsLoading(true);
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    toast.success('Registration successful! Please login to continue.');
-    setIsLoading(false);
-    setRegisterData({ name: '', email: '', password: '', confirmPassword: '' });
-  };
+  const handleSubmit = async () => {
+    if (!validate()) return
+
+    setLoading(true)
+    try {
+      if (mode === "login") {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        })
+        if (error) throw error
+        toast.success("Logged in ✅")
+        navigate("/")
+      } else {
+        const { error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/auth`,
+            data: { full_name: fullName.trim() },
+          },
+        })
+        if (error) throw error
+        toast.success("Registered ✅ Check your email to confirm 📩")
+      }
+    } catch (err: any) {
+      toast.error(err?.message ?? "Something went wrong")
+    } finally {
+      setLoading(false)
+    }
+  }
 
   return (
-    <div className="min-h-[calc(100vh-200px)] flex items-center justify-center bg-secondary py-12 px-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="hero-gradient text-primary-foreground font-bold text-2xl px-4 py-2 rounded-lg inline-block mb-4">
-            SVVF
+    <div className="min-h-[70vh] flex items-center justify-center bg-muted/30 px-4">
+      <Card className="w-full max-w-md shadow-lg border-muted">
+        <CardHeader className="space-y-2">
+          <div className="flex items-center justify-center">
+            <div className="hero-gradient text-primary-foreground font-bold text-lg px-4 py-2 rounded-xl">
+              SVVF
+            </div>
           </div>
-          <h1 className="text-2xl font-bold text-foreground">
-            Sri Veera Venkateswara
-          </h1>
-          <p className="text-muted-foreground">Fancy & General Stores</p>
-        </div>
 
-        <Card className="border-0 shadow-xl">
-          <Tabs defaultValue="login" className="w-full">
-            <CardHeader className="pb-4">
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="login">Login</TabsTrigger>
-                <TabsTrigger value="register">Register</TabsTrigger>
-              </TabsList>
-            </CardHeader>
+          <CardTitle className="text-center text-2xl">{title}</CardTitle>
+          <CardDescription className="text-center">{subtitle}</CardDescription>
 
-            <CardContent>
-              {/* Login Form */}
-              <TabsContent value="login" className="mt-0">
-                <CardTitle className="text-xl mb-1">Welcome Back</CardTitle>
-                <CardDescription className="mb-6">
-                  Sign in to your account to continue
-                </CardDescription>
+          <div className="grid grid-cols-2 gap-2 pt-2">
+            <Button
+              type="button"
+              variant={mode === "login" ? "default" : "outline"}
+              onClick={() => setMode("login")}
+              className="gap-2"
+            >
+              <LogIn className="h-4 w-4" />
+              Login
+            </Button>
+            <Button
+              type="button"
+              variant={mode === "register" ? "default" : "outline"}
+              onClick={() => setMode("register")}
+              className="gap-2"
+            >
+              <UserPlus className="h-4 w-4" />
+              Register
+            </Button>
+          </div>
+        </CardHeader>
 
-                <form onSubmit={handleLogin} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="login-email">Email</Label>
-                    <div className="relative">
-                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="login-email"
-                        type="email"
-                        placeholder="Enter your email"
-                        className="pl-10"
-                        value={loginData.email}
-                        onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
-                        required
-                      />
-                    </div>
-                  </div>
+        <CardContent className="space-y-4">
+          {mode === "register" && (
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Full Name</label>
+              <input
+                className="w-full border rounded-md px-3 py-2 bg-background outline-none focus:ring-2 focus:ring-primary/30"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Your full name"
+                autoComplete="name"
+              />
+            </div>
+          )}
 
-                  <div className="space-y-2">
-                    <Label htmlFor="login-password">Password</Label>
-                    <div className="relative">
-                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="login-password"
-                        type={showPassword ? 'text' : 'password'}
-                        placeholder="Enter your password"
-                        className="pl-10 pr-10"
-                        value={loginData.password}
-                        onChange={(e) => setLoginData({ ...loginData, password: e.target.value })}
-                        required
-                      />
-                      <button
-                        type="button"
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                        onClick={() => setShowPassword(!showPassword)}
-                      >
-                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
-                    </div>
-                  </div>
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Email</label>
+            <input
+              className="w-full border rounded-md px-3 py-2 bg-background outline-none focus:ring-2 focus:ring-primary/30"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              autoComplete="email"
+            />
+          </div>
 
-                  <Button type="submit" className="w-full" disabled={isLoading}>
-                    {isLoading ? 'Signing in...' : 'Sign In'}
-                  </Button>
-                </form>
-              </TabsContent>
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Password</label>
+            <div className="relative">
+              <input
+                className="w-full border rounded-md px-3 py-2 pr-10 bg-background outline-none focus:ring-2 focus:ring-primary/30"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Minimum 6 characters"
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((s) => !s)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+              </button>
+            </div>
+          </div>
 
-              {/* Register Form */}
-              <TabsContent value="register" className="mt-0">
-                <CardTitle className="text-xl mb-1">Create Account</CardTitle>
-                <CardDescription className="mb-6">
-                  Register to start shopping with us
-                </CardDescription>
+          {mode === "register" && (
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Confirm Password</label>
+              <input
+                className="w-full border rounded-md px-3 py-2 bg-background outline-none focus:ring-2 focus:ring-primary/30"
+                type={showPassword ? "text" : "password"}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter your password"
+                autoComplete="new-password"
+              />
+            </div>
+          )}
 
-                <form onSubmit={handleRegister} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="register-name">Full Name</Label>
-                    <div className="relative">
-                      <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="register-name"
-                        type="text"
-                        placeholder="Enter your name"
-                        className="pl-10"
-                        value={registerData.name}
-                        onChange={(e) => setRegisterData({ ...registerData, name: e.target.value })}
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="register-email">Email</Label>
-                    <div className="relative">
-                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="register-email"
-                        type="email"
-                        placeholder="Enter your email"
-                        className="pl-10"
-                        value={registerData.email}
-                        onChange={(e) => setRegisterData({ ...registerData, email: e.target.value })}
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="register-password">Password</Label>
-                    <div className="relative">
-                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="register-password"
-                        type={showPassword ? 'text' : 'password'}
-                        placeholder="Create a password"
-                        className="pl-10 pr-10"
-                        value={registerData.password}
-                        onChange={(e) => setRegisterData({ ...registerData, password: e.target.value })}
-                        required
-                      />
-                      <button
-                        type="button"
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                        onClick={() => setShowPassword(!showPassword)}
-                      >
-                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="register-confirm">Confirm Password</Label>
-                    <div className="relative">
-                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="register-confirm"
-                        type={showPassword ? 'text' : 'password'}
-                        placeholder="Confirm your password"
-                        className="pl-10"
-                        value={registerData.confirmPassword}
-                        onChange={(e) => setRegisterData({ ...registerData, confirmPassword: e.target.value })}
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <Button type="submit" className="w-full" disabled={isLoading}>
-                    {isLoading ? 'Creating account...' : 'Create Account'}
-                  </Button>
-                </form>
-              </TabsContent>
-            </CardContent>
-          </Tabs>
-        </Card>
-      </div>
+          <Button onClick={handleSubmit} disabled={loading} className="w-full">
+            {loading ? "Please wait..." : mode === "login" ? "Login" : "Create account"}
+          </Button>
+        </CardContent>
+      </Card>
     </div>
-  );
+  )
 }

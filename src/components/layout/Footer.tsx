@@ -43,17 +43,18 @@ export function Footer() {
             <ul className="space-y-3">
               <li className="flex items-start gap-3 text-sm">
                 <Phone className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                <span className="text-primary-foreground/80">+91 98765 43210</span>
+                <span className="text-primary-foreground/80">+91 99498 54891</span>
               </li>
               <li className="flex items-start gap-3 text-sm">
                 <Mail className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                <span className="text-primary-foreground/80">contact@svvstores.com</span>
+                <span className="text-primary-foreground/80">svvfancystores@gmail.com</span>
               </li>
               <li className="flex items-start gap-3 text-sm">
                 <MapPin className="h-4 w-4 mt-0.5 flex-shrink-0" />
                 <span className="text-primary-foreground/80">
-                  Main Road, Near Bus Stand,<br />
-                  Your City - 500001
+                  Main Road, Gollavilli,
+                  Opposite Shivalayam<br />
+                  Gollavilli - 533222
                 </span>
               </li>
             </ul>
@@ -66,8 +67,8 @@ export function Footer() {
               <li className="flex items-center gap-3 text-sm">
                 <Clock className="h-4 w-4 flex-shrink-0" />
                 <div className="text-primary-foreground/80">
-                  <p>Mon - Sat: 9:00 AM - 9:00 PM</p>
-                  <p>Sunday: 10:00 AM - 6:00 PM</p>
+                  <p>Mon - Sat: 8:30 AM - 9:30 PM</p>
+                  <p>Sunday: 3:30 PM - 9:30 PM</p>
                 </div>
               </li>
             </ul>
