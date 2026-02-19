@@ -82,7 +82,9 @@ export default function AdminReports() {
     try {
       let qy = supabase
         .from("orders")
-        .select("id, order_code, total, status, created_at, customer_name, customer_email, payment_method, payment_id")
+        .select(
+          "id, order_code, total, status, created_at, customer_name, customer_email, payment_method, payment_id"
+        )
         .order("created_at", { ascending: false })
 
       const fromISO = getFromISO(dateFilter)
@@ -210,21 +212,38 @@ export default function AdminReports() {
           </div>
         </div>
 
+        {/* Filters */}
         <Card>
           <CardContent className="p-4 space-y-3">
             <div>
               <label className="text-sm font-medium">Date Range</label>
               <div className="flex flex-wrap gap-2 mt-2">
-                <Button size="sm" variant={dateFilter === "7days" ? "default" : "outline"} onClick={() => setDateFilter("7days")}>
+                <Button
+                  size="sm"
+                  variant={dateFilter === "7days" ? "default" : "outline"}
+                  onClick={() => setDateFilter("7days")}
+                >
                   last 7 days
                 </Button>
-                <Button size="sm" variant={dateFilter === "30days" ? "default" : "outline"} onClick={() => setDateFilter("30days")}>
+                <Button
+                  size="sm"
+                  variant={dateFilter === "30days" ? "default" : "outline"}
+                  onClick={() => setDateFilter("30days")}
+                >
                   last 30 days
                 </Button>
-                <Button size="sm" variant={dateFilter === "month" ? "default" : "outline"} onClick={() => setDateFilter("month")}>
+                <Button
+                  size="sm"
+                  variant={dateFilter === "month" ? "default" : "outline"}
+                  onClick={() => setDateFilter("month")}
+                >
                   this month
                 </Button>
-                <Button size="sm" variant={dateFilter === "all" ? "default" : "outline"} onClick={() => setDateFilter("all")}>
+                <Button
+                  size="sm"
+                  variant={dateFilter === "all" ? "default" : "outline"}
+                  onClick={() => setDateFilter("all")}
+                >
                   all
                 </Button>
               </div>
@@ -238,6 +257,7 @@ export default function AdminReports() {
           </CardContent>
         </Card>
 
+        {/* ✅ Summary cards (now includes cancelled + paid + shipped + pending) */}
         {stats && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <Card>
@@ -273,9 +293,38 @@ export default function AdminReports() {
                 <div className="text-2xl font-bold text-blue-700">{stats.deliveredOrders}</div>
               </CardContent>
             </Card>
+
+            <Card>
+              <CardContent className="p-4 text-center">
+                <div className="text-sm text-muted-foreground">Pending</div>
+                <div className="text-2xl font-bold">{stats.pendingOrders}</div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="p-4 text-center">
+                <div className="text-sm text-muted-foreground">Paid</div>
+                <div className="text-2xl font-bold">{stats.paidOrders}</div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="p-4 text-center">
+                <div className="text-sm text-muted-foreground">Shipped</div>
+                <div className="text-2xl font-bold">{stats.shippedOrders}</div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="p-4 text-center">
+                <div className="text-sm text-muted-foreground">Cancelled</div>
+                <div className="text-2xl font-bold">{stats.cancelledOrders}</div>
+              </CardContent>
+            </Card>
           </div>
         )}
 
+        {/* Daily Delivered Revenue */}
         <Card>
           <CardHeader>
             <CardTitle>Daily Delivered Revenue (IST)</CardTitle>
@@ -312,6 +361,7 @@ export default function AdminReports() {
           </CardContent>
         </Card>
 
+        {/* Recent Orders */}
         <Card>
           <CardHeader>
             <CardTitle>Recent Orders (Selected Range)</CardTitle>

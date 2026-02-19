@@ -1,15 +1,40 @@
-import { Link } from "react-router-dom";
-import { ArrowRight, ShoppingBag, Phone, Truck, Shield } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { categories } from "@/data/products";
-import heroImage from "@/assets/hero-store.jpg";
+// src/pages/Home.tsx
+import { Link, useNavigate } from "react-router-dom"
+import { useEffect, useMemo, useState } from "react"
+import { ArrowRight, ShoppingBag, Phone, Truck, Shield } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { toast } from "sonner"
+import heroImage from "@/assets/hero-store.jpg"
+
+type DbCategory = {
+  id: string
+  name: string
+  slug: string | null
+  description: string | null
+  image_url: string | null
+}
+
+// fallback emojis only if image_url is missing
+const fallbackIconByName: Record<string, string> = {
+  "Fancy Bangles": "💍",
+  Stationery: "📝",
+  Electronics: "💡",
+  Fashion: "✨",
+  Footwear: "👟",
+  "Plumbing Items": "🔧",
+  "Electrical Items": "💡",
+  "Frame Gifts": "🖼️",
+  "Glassware Gifts": "🍷",
+}
 
 const features = [
   {
     icon: ShoppingBag,
     title: "Wide Selection",
-    description: "Fancy items, Stationery, Electrical, Plumbing and Footwear in one place",
+    description:
+      "Fancy items, Stationery, Electrical, Plumbing and Footwear in one place",
   },
   {
     icon: Shield,
@@ -26,19 +51,73 @@ const features = [
     title: "Easy Contact",
     description: "Order easily through WhatsApp or phone call",
   },
-];
+]
 
 export default function Home() {
+  const navigate = useNavigate()
+
+  const [categories, setCategories] = useState<DbCategory[]>([])
+  const [loadingCats, setLoadingCats] = useState(true)
+
+  const [query, setQuery] = useState("")
+
+  const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
+  const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
+
+  const fetchCategories = async () => {
+    setLoadingCats(true)
+    try {
+      // order by created_at if available, otherwise name
+      const res = await fetch(
+        `${SUPABASE_URL}/rest/v1/categories?select=id,name,slug,description,image_url&order=created_at.desc`,
+        {
+          headers: {
+            apikey: SUPABASE_KEY,
+            authorization: `Bearer ${SUPABASE_KEY}`,
+          },
+        }
+      )
+
+      if (!res.ok) {
+        const text = await res.text()
+        console.error("REST categories error:", res.status, text)
+        toast.error(`Failed to load categories (${res.status})`)
+        setCategories([])
+        return
+      }
+
+      const data = (await res.json()) as DbCategory[]
+      setCategories(data ?? [])
+    } catch (err: any) {
+      console.error("Categories fetch crashed:", err)
+      toast.error(err?.message ?? "Network error while loading categories")
+      setCategories([])
+    } finally {
+      setLoadingCats(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchCategories()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const categoryCards = useMemo(() => categories, [categories])
+
+  const onSearch = (e: React.FormEvent) => {
+    e.preventDefault()
+    const q = query.trim()
+    if (!q) return
+    // goes to products page with search query (Products page should handle ?q=)
+    navigate(`/products?q=${encodeURIComponent(q)}`)
+  }
+
   return (
     <div>
       {/* Hero Section */}
       <section className="relative min-h-[500px] md:min-h-[600px] flex items-center">
         <div className="absolute inset-0 z-0">
-          <img
-            src={heroImage}
-            alt="Store"
-            className="w-full h-full object-cover"
-          />
+          <img src={heroImage} alt="Store" className="w-full h-full object-cover" />
           <div className="absolute inset-0 hero-gradient opacity-85" />
         </div>
 
@@ -63,12 +142,28 @@ export default function Home() {
               <a
                 href="https://wa.me/919542071259?text=Hi%20I%20want%20to%20order%20from%20Sri%20Veera%20Venkateswara%20Fancy%20and%20General%20Stores"
                 target="_blank"
+                rel="noreferrer"
               >
                 <Button size="lg" variant="outline">
                   Order on WhatsApp
                 </Button>
               </a>
             </div>
+
+            {/* ✅ Search bar (UI simple, not changing layout much) */}
+            <form onSubmit={onSearch} className="mt-8">
+              <div className="mx-auto flex max-w-xl gap-2">
+                <Input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search products (e.g., Fancy Bangles, bulbs, shoes...)"
+                  className="bg-background text-foreground"
+                />
+                <Button type="submit" variant="secondary">
+                  Search
+                </Button>
+              </div>
+            </form>
           </div>
         </div>
       </section>
@@ -85,21 +180,54 @@ export default function Home() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
-            {categories.map((category) => (
-              <Link
-                key={category.name}
-                to={`/products?category=${encodeURIComponent(category.name)}`}
-              >
-                <Card className="h-full">
-                  <CardContent className="p-6 text-center">
-                    <div className="text-4xl mb-3">{category.icon}</div>
-                    <h3 className="font-semibold">{category.name}</h3>
-                  </CardContent>
-                </Card>
-              </Link>
-            ))}
-          </div>
+          {loadingCats ? (
+            <div className="p-6 text-center text-muted-foreground">
+              Loading categories...
+            </div>
+          ) : !categoryCards.length ? (
+            <div className="p-6 text-center text-muted-foreground">
+              No categories found.
+              <div className="mt-4">
+                <Button variant="outline" onClick={fetchCategories}>
+                  Retry
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
+              {categoryCards.map((category) => {
+                const slugOrName = category.slug?.trim() || category.name
+                const fallbackIcon = fallbackIconByName[category.name] ?? "🛍️"
+
+                return (
+                  <Link
+                    key={category.id}
+                    to={`/products?category=${encodeURIComponent(slugOrName)}`}
+                  >
+                    <Card className="h-full">
+                      <CardContent className="p-6 text-center">
+                        {/* ✅ Bigger image */}
+                        <div className="mb-3 flex justify-center">
+                          {category.image_url ? (
+                            <img
+                              src={category.image_url}
+                              alt={category.name}
+                              className="h-20 w-20 object-contain"
+                              loading="lazy"
+                            />
+                          ) : (
+                            <div className="text-4xl">{fallbackIcon}</div>
+                          )}
+                        </div>
+
+                        <h3 className="font-semibold">{category.name}</h3>
+                      </CardContent>
+                    </Card>
+                  </Link>
+                )
+              })}
+            </div>
+          )}
         </div>
       </section>
 
@@ -140,7 +268,8 @@ export default function Home() {
                 Visit Our Store Today!
               </h2>
               <p className="mb-6">
-                We welcome you to visit our store and explore a wide range of Fancy, Stationery, Electrical, Plumbing and Footwear items.
+                We welcome you to visit our store and explore a wide range of Fancy, Stationery,
+                Electrical, Plumbing and Footwear items.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Link to="/gallery">
@@ -159,5 +288,5 @@ export default function Home() {
         </div>
       </section>
     </div>
-  );
+  )
 }

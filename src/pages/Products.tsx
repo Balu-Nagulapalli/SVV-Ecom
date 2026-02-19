@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useCart } from "@/contexts/CartContext"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { toast } from "sonner"
+import { useSearchParams } from "react-router-dom"
 
 type ProductRow = {
   id: string
@@ -14,19 +15,57 @@ type ProductRow = {
   stock: number | null
 }
 
+function safeLower(s: string) {
+  return (s ?? "").toLowerCase()
+}
+
+function rankMatch(text: string, q: string) {
+  const t = safeLower(text)
+  const qq = safeLower(q).trim()
+  if (!qq) return 999999
+  const idx = t.indexOf(qq)
+  return idx === -1 ? 999999 : idx
+}
+
 export default function Products() {
   const [products, setProducts] = useState<ProductRow[]>([])
   const [loading, setLoading] = useState(true)
 
   const { addToCart } = useCart()
+  const [searchParams] = useSearchParams()
 
   const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
   const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
 
+  const categoryParam = searchParams.get("category") || ""
+  const qParam = searchParams.get("q") || ""
+
+  const buildUrl = () => {
+    const base = `${SUPABASE_URL}/rest/v1/products`
+    const select = "select=*"
+    const parts: string[] = [select]
+
+    // category filter
+    if (categoryParam.trim()) {
+      const cat = encodeURIComponent(categoryParam.trim())
+      parts.push(`category=eq.${cat}`)
+    }
+
+    // search filter (name OR description OR category)
+    if (qParam.trim()) {
+      const qq = qParam.trim().replace(/,/g, " ") // avoid breaking PostgREST OR syntax
+      const enc = encodeURIComponent(qq)
+      parts.push(`or=(name.ilike.*${enc}*,description.ilike.*${enc}*,category.ilike.*${enc}*)`)
+    }
+
+    return `${base}?${parts.join("&")}`
+  }
+
   const fetchProducts = async () => {
     setLoading(true)
     try {
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/products?select=*`, {
+      const url = buildUrl()
+      const res = await fetch(url, {
         headers: {
           apikey: SUPABASE_KEY,
           authorization: `Bearer ${SUPABASE_KEY}`,
@@ -55,7 +94,27 @@ export default function Products() {
   useEffect(() => {
     fetchProducts()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [categoryParam, qParam])
+
+  const sortedProducts = useMemo(() => {
+    const q = qParam.trim()
+    if (!q) return products
+
+    // category matches first, then name, then description
+    return [...products].sort((a, b) => {
+      const ra = Math.min(
+        rankMatch(a.category ?? "", q),
+        rankMatch(a.name ?? "", q),
+        rankMatch(a.description ?? "", q)
+      )
+      const rb = Math.min(
+        rankMatch(b.category ?? "", q),
+        rankMatch(b.name ?? "", q),
+        rankMatch(b.description ?? "", q)
+      )
+      return ra - rb
+    })
+  }, [products, qParam])
 
   const handleAddToCart = (product: ProductRow) => {
     addToCart({
@@ -73,7 +132,7 @@ export default function Products() {
     return <div className="p-10 text-center">Loading products...</div>
   }
 
-  if (!products.length) {
+  if (!sortedProducts.length) {
     return (
       <div className="p-10 text-center text-muted-foreground">
         No products found.
@@ -89,7 +148,7 @@ export default function Products() {
   return (
     <div className="section-padding">
       <div className="container-custom grid grid-cols-1 md:grid-cols-3 gap-6">
-        {products.map((product) => {
+        {sortedProducts.map((product) => {
           const stock = product.stock ?? 0
           return (
             <Card key={product.id}>
@@ -108,7 +167,6 @@ export default function Products() {
                 <p className="font-bold">₹{product.price}</p>
                 <p className="text-xs">Stock: {stock}</p>
 
-                {/* ✅ Only ONE button now */}
                 <Button
                   className="w-full"
                   disabled={stock <= 0}
