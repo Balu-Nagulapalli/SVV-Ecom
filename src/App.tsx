@@ -1,3 +1,4 @@
+import ProductDetails from "@/pages/ProductDetails"
 import AdminReports from "@/pages/AdminReports"
 import AdminCategories from "@/pages/AdminCategories"
 import AdminProducts from "@/pages/AdminProducts"
@@ -30,6 +31,7 @@ export default function App() {
           <Routes>
   <Route path="/" element={<Home />} />
   <Route path="/products" element={<Products />} />
+  <Route path="/product/:id" element={<ProductDetails />} />
   <Route path="/cart" element={<Cart />} />
   <Route path="/auth" element={<Auth />} />
 

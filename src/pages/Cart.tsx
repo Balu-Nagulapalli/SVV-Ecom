@@ -1,18 +1,17 @@
-import { Link, useNavigate } from 'react-router-dom'
-import { Trash2, Plus, Minus, ShoppingBag, ArrowLeft, CreditCard } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { useCart } from '@/contexts/CartContext'
+import { Link, useNavigate } from "react-router-dom"
+import { Trash2, Plus, Minus, ShoppingBag, ArrowLeft, CreditCard } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { useCart } from "@/contexts/CartContext"
 
 export default function Cart() {
   const { items, removeFromCart, updateQuantity, clearCart, totalPrice } = useCart()
-  const navigate = useNavigate()   // ✅ add this line
+  const navigate = useNavigate()
 
   const handleCheckout = () => {
-    navigate('/checkout')
+    navigate("/checkout")
   }
 
-  // ✅ Empty Cart UI
   if (items.length === 0) {
     return (
       <div className="min-h-[calc(100vh-200px)] flex items-center justify-center bg-secondary">
@@ -37,7 +36,6 @@ export default function Cart() {
 
   return (
     <div>
-      {/* Hero Section */}
       <section className="hero-gradient text-primary-foreground py-12 md:py-16">
         <div className="container-custom text-center">
           <h1 className="text-3xl md:text-4xl font-bold mb-2">Shopping Cart</h1>
@@ -45,13 +43,9 @@ export default function Cart() {
         </div>
       </section>
 
-      {/* Cart Content */}
       <section className="section-padding bg-background">
         <div className="container-custom grid grid-cols-1 lg:grid-cols-3 gap-8">
-
-          {/* Cart Items */}
           <div className="lg:col-span-2 space-y-4">
-
             <div className="flex justify-between mb-4">
               <Link to="/products" className="text-primary flex items-center gap-2 hover:underline">
                 <ArrowLeft className="h-4 w-4" />
@@ -62,7 +56,7 @@ export default function Cart() {
               </Button>
             </div>
 
-            {items.map(item => (
+            {items.map((item) => (
               <Card key={item.id}>
                 <CardContent className="p-4 flex gap-4">
                   <img
@@ -73,24 +67,42 @@ export default function Cart() {
 
                   <div className="flex-1">
                     <h3 className="font-semibold">{item.name}</h3>
-                    <p className="text-sm text-muted-foreground">{item.category}</p>
+
+                    <p className="text-sm text-muted-foreground">
+                      {item.category}
+                      {/* ✅ show size */}
+                      {item.selected_size ? ` • Size: ${item.selected_size}` : ""}
+                    </p>
+
                     <p className="font-bold text-primary mt-1">₹{item.price}</p>
 
                     <div className="flex items-center gap-2 mt-3">
-                      <Button size="icon" variant="outline" onClick={() => updateQuantity(item.id, item.quantity - 1)}>
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                      >
                         <Minus className="h-3 w-3" />
                       </Button>
 
                       <span className="w-8 text-center">{item.quantity}</span>
 
-                      <Button size="icon" variant="outline" onClick={() => updateQuantity(item.id, item.quantity + 1)}>
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                      >
                         <Plus className="h-3 w-3" />
                       </Button>
                     </div>
                   </div>
 
                   <div className="flex flex-col justify-between items-end">
-                    <Button variant="ghost" onClick={() => removeFromCart(item.id)} className="text-destructive">
+                    <Button
+                      variant="ghost"
+                      onClick={() => removeFromCart(item.id)}
+                      className="text-destructive"
+                    >
                       <Trash2 className="h-4 w-4" />
                     </Button>
                     <p className="font-bold">₹{item.price * item.quantity}</p>
@@ -100,17 +112,18 @@ export default function Cart() {
             ))}
           </div>
 
-          {/* Order Summary */}
           <div>
             <Card className="sticky top-24 shadow-lg">
               <CardHeader>
                 <CardTitle>Order Summary</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-
-                {items.map(item => (
+                {items.map((item) => (
                   <div key={item.id} className="flex justify-between text-sm">
-                    <span>{item.name} × {item.quantity}</span>
+                    <span>
+                      {item.name}
+                      {item.selected_size ? ` (${item.selected_size})` : ""} × {item.quantity}
+                    </span>
                     <span>₹{item.price * item.quantity}</span>
                   </div>
                 ))}
@@ -124,14 +137,9 @@ export default function Cart() {
                   <CreditCard className="h-4 w-4" />
                   Proceed to Checkout
                 </Button>
-
-                <p className="text-xs text-center text-muted-foreground">
-                  Online payment coming soon. Visit our store for now!
-                </p>
               </CardContent>
             </Card>
           </div>
-
         </div>
       </section>
     </div>

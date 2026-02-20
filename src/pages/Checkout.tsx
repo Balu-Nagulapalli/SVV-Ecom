@@ -78,6 +78,13 @@ export default function Checkout() {
 
     const phoneClean = phone.trim()
     if (phoneClean.length < 7 || phoneClean.length > 20) return "Enter a valid phone number"
+
+    // ✅ if any item has size requirement but not selected (extra safety)
+    for (const it of items as any[]) {
+      // if you added sizes feature, selected_size should exist when needed
+      // we won't block if it's null (because some products don't have sizes)
+    }
+
     return null
   }
 
@@ -105,9 +112,11 @@ export default function Checkout() {
         return
       }
 
-      const payloadItems = items.map((it) => ({
-        product_id: it.id,
+      // ✅ IMPORTANT: send product_id + size (not cart-line id)
+      const payloadItems = items.map((it: any) => ({
+        product_id: it.product_id ?? it.id,
         quantity: it.quantity,
+        size: it.selected_size ?? null,
       }))
 
       const { data, error } = await supabase.rpc("place_order", {
@@ -171,9 +180,11 @@ export default function Checkout() {
         return
       }
 
-      const payloadItems = items.map((it) => ({
-        product_id: it.id,
+      // ✅ IMPORTANT: send product_id + size (not cart-line id)
+      const payloadItems = items.map((it: any) => ({
+        product_id: it.product_id ?? it.id,
         quantity: it.quantity,
+        size: it.selected_size ?? null,
       }))
 
       // ✅ charge fee to customer
@@ -248,6 +259,7 @@ export default function Checkout() {
                 customer_email: email.trim(),
                 customer_phone: phoneClean,
                 shipping_address: { address: address.trim() },
+
                 items: payloadItems,
               }),
             })
@@ -285,7 +297,6 @@ export default function Checkout() {
     }
   }
 
-  // fee preview (no DB impact)
   const baseTotal = Number(totalPrice)
   const { fee, finalTotal } = computeRazorpayFinal(baseTotal)
 
@@ -318,7 +329,9 @@ export default function Checkout() {
                 disabled={emailLocked}
               />
               {emailLocked && (
-                <p className="text-xs text-muted-foreground mt-1">Email auto-filled from your login.</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Email auto-filled from your login.
+                </p>
               )}
             </div>
 
@@ -346,10 +359,11 @@ export default function Checkout() {
             <div className="border-t pt-4">
               <h3 className="font-bold mb-2">Order Summary</h3>
 
-              {items.map((item) => (
+              {items.map((item: any) => (
                 <div key={item.id} className="flex justify-between text-sm mb-1">
                   <span>
-                    {item.name} × {item.quantity}
+                    {item.name}
+                    {item.selected_size ? ` (${item.selected_size})` : ""} × {item.quantity}
                   </span>
                   <span>₹{(item.price * item.quantity).toFixed(2)}</span>
                 </div>
@@ -360,7 +374,6 @@ export default function Checkout() {
                 <span>₹{baseTotal.toFixed(2)}</span>
               </div>
 
-              {/* ✅ Razorpay fee preview */}
               <div className="mt-2 space-y-1 text-sm">
                 <div className="flex justify-between">
                   <span>Gateway Fee (Razorpay)</span>
