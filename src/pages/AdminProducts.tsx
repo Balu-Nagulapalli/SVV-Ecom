@@ -8,9 +8,8 @@ type Product = {
   id: string
   name: string
   price: number
-  image: string | null          // ✅ NEW main field
-  image_url: string | null      // ✅ keep for backward compatibility
-  images: string[] | null       // ✅ extra images array
+  image_url: string | null      // ✅ main image (DB)
+  images: string[] | null       // ✅ extra images array (DB)
   category: string | null
   description: string | null
   stock: number | null
@@ -44,8 +43,8 @@ export default function AdminProducts() {
     price: "",
     stock: "",
     category: "",
-    image: "",     // ✅ main image
-    images: "",    // ✅ comma separated URLs
+    image_url: "",  // ✅ main image
+    images: "",     // ✅ comma separated URLs
     description: "",
   })
 
@@ -55,7 +54,7 @@ export default function AdminProducts() {
       price: "",
       stock: "",
       category: "",
-      image: "",
+      image_url: "",
       images: "",
       description: "",
     })
@@ -73,7 +72,7 @@ export default function AdminProducts() {
       price: String(p.price ?? ""),
       stock: String(p.stock ?? 0),
       category: p.category ?? "",
-      image: p.image ?? p.image_url ?? "",
+      image_url: p.image_url ?? "",
       images: (p.images ?? []).join(", "),
       description: p.description ?? "",
     })
@@ -89,7 +88,7 @@ export default function AdminProducts() {
 
       let qy = supabase
         .from("products")
-        .select("id, name, price, image, image_url, images, category, description, stock, created_at, updated_at")
+        .select("id, name, price, image_url, images, category, description, stock, created_at, updated_at")
         .order("created_at", { ascending: false })
         .range(from, to)
 
@@ -182,7 +181,7 @@ export default function AdminProducts() {
 
     setSaving(true)
     try {
-      const image = form.image.trim() || null
+      const main = form.image_url.trim() || null
 
       const imagesArr =
         form.images.trim()
@@ -197,9 +196,8 @@ export default function AdminProducts() {
         price: Number(form.price),
         stock: Number(form.stock),
         category: form.category.trim() || null,
-        image,                 // ✅ new
-        image_url: image,      // ✅ backward compatible
-        images: imagesArr,     // ✅ extra images array
+        image_url: main,        // ✅ DB main image
+        images: imagesArr,      // ✅ DB extra images array
         description: form.description.trim() || null,
         updated_at: new Date().toISOString(),
       }
@@ -350,8 +348,8 @@ export default function AdminProducts() {
                 <label className="text-sm font-medium">Main Image URL</label>
                 <input
                   className="w-full border p-2 rounded mt-1"
-                  value={form.image}
-                  onChange={(e) => setForm((f) => ({ ...f, image: e.target.value }))}
+                  value={form.image_url}
+                  onChange={(e) => setForm((f) => ({ ...f, image_url: e.target.value }))}
                 />
               </div>
 
@@ -427,18 +425,16 @@ export default function AdminProducts() {
                   </div>
                 </div>
 
-                {(p.image || p.image_url) ? (
+                {p.image_url ? (
                   <div className="text-sm">
-                    <a className="underline" href={p.image ?? p.image_url ?? ""} target="_blank" rel="noreferrer">
+                    <a className="underline" href={p.image_url} target="_blank" rel="noreferrer">
                       View Main Image
                     </a>
                   </div>
                 ) : null}
 
                 {Array.isArray(p.images) && p.images.length > 0 ? (
-                  <div className="text-sm text-muted-foreground">
-                    Extra Images: {p.images.length}
-                  </div>
+                  <div className="text-sm text-muted-foreground">Extra Images: {p.images.length}</div>
                 ) : null}
 
                 {p.description ? <div className="text-sm text-muted-foreground">{p.description}</div> : null}

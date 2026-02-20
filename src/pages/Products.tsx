@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useLocation, Link } from "react-router-dom"
 import { useCart } from "@/contexts/CartContext"
 import { Button } from "@/components/ui/button"
@@ -10,7 +10,7 @@ type ProductRow = {
   name: string
   price: number
   image_url: string | null
-  images: string[] | null // ✅ new (optional)
+  images: string[] | null
   category: string | null
   description: string | null
   stock: number | null
@@ -26,8 +26,11 @@ export default function Products() {
   const [products, setProducts] = useState<ProductRow[]>([])
   const [loading, setLoading] = useState(true)
 
-  // per-product selected size
+  // ✅ state for dropdown UI
   const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({})
+
+  // ✅ ref for INSTANT value read/write (fixes double click issue)
+  const selectedSizesRef = useRef<Record<string, string>>({})
 
   const { addToCart } = useCart()
   const q = useQuery()
@@ -76,7 +79,6 @@ export default function Products() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // category filter (?category=...)
   const categoryParam = (q.get("category") ?? "").trim().toLowerCase()
 
   const filtered = useMemo(() => {
@@ -92,7 +94,9 @@ export default function Products() {
     if (stock <= 0) return
 
     const hasSizes = Array.isArray(product.sizes) && product.sizes.length > 0
-    const chosenSize = selectedSizes[product.id] ?? ""
+
+    // ✅ read instantly from ref (not state)
+    const chosenSize = (selectedSizesRef.current[product.id] ?? "").trim()
 
     if (hasSizes && !chosenSize) {
       toast.error("Please select a size")
@@ -112,6 +116,12 @@ export default function Products() {
       } as any,
       hasSizes ? chosenSize : null
     )
+
+    // ✅ IMPORTANT: clear immediately so next click MUST choose again
+    if (hasSizes) {
+      selectedSizesRef.current[product.id] = ""
+      setSelectedSizes((prev) => ({ ...prev, [product.id]: "" }))
+    }
 
     toast.success(`${product.name} added ✅`)
   }
@@ -164,12 +174,11 @@ export default function Products() {
                     <select
                       className="w-full border rounded px-2 py-2 text-sm"
                       value={selectedSizes[product.id] ?? ""}
-                      onChange={(e) =>
-                        setSelectedSizes((prev) => ({
-                          ...prev,
-                          [product.id]: e.target.value,
-                        }))
-                      }
+                      onChange={(e) => {
+                        const v = e.target.value
+                        selectedSizesRef.current[product.id] = v // ✅ update ref instantly
+                        setSelectedSizes((prev) => ({ ...prev, [product.id]: v }))
+                      }}
                     >
                       <option value="">-- Choose --</option>
                       {product.sizes!.map((s) => (
@@ -187,11 +196,7 @@ export default function Products() {
                   </Button>
                 </Link>
 
-                <Button
-                  className="w-full"
-                  disabled={stock <= 0}
-                  onClick={() => handleAddToCart(product)}
-                >
+                <Button className="w-full" disabled={stock <= 0} onClick={() => handleAddToCart(product)}>
                   {stock <= 0 ? "Out of Stock" : "Add to Cart"}
                 </Button>
               </CardContent>

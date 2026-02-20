@@ -2,7 +2,7 @@ import { Link, useNavigate } from "react-router-dom"
 import { Trash2, Plus, Minus, ShoppingBag, ArrowLeft, CreditCard } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { useCart } from "@/contexts/CartContext"
+import { useCart, CartItem } from "@/contexts/CartContext"
 
 export default function Cart() {
   const { items, removeFromCart, updateQuantity, clearCart, totalPrice } = useCart()
@@ -20,9 +20,7 @@ export default function Cart() {
             <ShoppingBag className="h-10 w-10 text-primary" />
           </div>
           <h1 className="text-2xl font-bold mb-2">Your Cart is Empty</h1>
-          <p className="text-muted-foreground mb-6">
-            Looks like you haven't added any products yet.
-          </p>
+          <p className="text-muted-foreground mb-6">Looks like you haven't added any products yet.</p>
           <Link to="/products">
             <Button className="gap-2">
               <ShoppingBag className="h-4 w-4" />
@@ -56,53 +54,36 @@ export default function Cart() {
               </Button>
             </div>
 
-            {items.map((item) => (
-              <Card key={item.id}>
+            {items.map((item: CartItem) => (
+              <Card key={item.cart_key}>
                 <CardContent className="p-4 flex gap-4">
-                  <img
-                    src={item.image_url}
-                    alt={item.name}
-                    className="w-24 h-24 object-cover rounded"
-                  />
+                  <img src={item.image_url} alt={item.name} className="w-24 h-24 object-cover rounded" />
 
                   <div className="flex-1">
                     <h3 className="font-semibold">{item.name}</h3>
 
                     <p className="text-sm text-muted-foreground">
                       {item.category}
-                      {/* ✅ show size */}
                       {item.selected_size ? ` • Size: ${item.selected_size}` : ""}
                     </p>
 
                     <p className="font-bold text-primary mt-1">₹{item.price}</p>
 
                     <div className="flex items-center gap-2 mt-3">
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                      >
+                      <Button size="icon" variant="outline" onClick={() => updateQuantity(item.cart_key, item.quantity - 1)}>
                         <Minus className="h-3 w-3" />
                       </Button>
 
                       <span className="w-8 text-center">{item.quantity}</span>
 
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                      >
+                      <Button size="icon" variant="outline" onClick={() => updateQuantity(item.cart_key, item.quantity + 1)}>
                         <Plus className="h-3 w-3" />
                       </Button>
                     </div>
                   </div>
 
                   <div className="flex flex-col justify-between items-end">
-                    <Button
-                      variant="ghost"
-                      onClick={() => removeFromCart(item.id)}
-                      className="text-destructive"
-                    >
+                    <Button variant="ghost" onClick={() => removeFromCart(item.cart_key)} className="text-destructive">
                       <Trash2 className="h-4 w-4" />
                     </Button>
                     <p className="font-bold">₹{item.price * item.quantity}</p>
@@ -118,8 +99,8 @@ export default function Cart() {
                 <CardTitle>Order Summary</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                {items.map((item) => (
-                  <div key={item.id} className="flex justify-between text-sm">
+                {items.map((item: CartItem) => (
+                  <div key={item.cart_key} className="flex justify-between text-sm">
                     <span>
                       {item.name}
                       {item.selected_size ? ` (${item.selected_size})` : ""} × {item.quantity}
@@ -137,6 +118,10 @@ export default function Cart() {
                   <CreditCard className="h-4 w-4" />
                   Proceed to Checkout
                 </Button>
+
+                <p className="text-xs text-center text-muted-foreground">
+                  Online payment coming soon. Visit our store for now!
+                </p>
               </CardContent>
             </Card>
           </div>

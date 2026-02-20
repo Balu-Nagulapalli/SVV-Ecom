@@ -2,34 +2,27 @@ import { createContext, useContext, useEffect, useState, ReactNode } from "react
 import { toast } from "sonner"
 
 export interface Product {
-  id: string // product uuid
+  id: string
   name: string
   price: number
   image_url: string
   category: string
   description: string
   stock?: number
-  sizes?: string[] | null // ✅ from DB (text[])
+  sizes?: string[] | null
 }
 
-export interface CartItem {
-  id: string // ✅ cart-line id (unique per product+size)
-  product_id: string // ✅ real product uuid (use this for DB/order)
-  name: string
-  price: number
-  image_url: string
-  category: string
-  description: string
-  stock?: number
+export interface CartItem extends Product {
   quantity: number
-  selected_size?: string | null // ✅ user selected
+  selected_size: string | null
+  cart_key: string
 }
 
 interface CartContextType {
   items: CartItem[]
   addToCart: (product: Product, selectedSize?: string | null) => void
-  removeFromCart: (cartLineId: string) => void
-  updateQuantity: (cartLineId: string, quantity: number) => void
+  removeFromCart: (cartKey: string) => void
+  updateQuantity: (cartKey: string, quantity: number) => void
   clearCart: () => void
   totalItems: number
   totalPrice: number
@@ -37,12 +30,10 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined)
 
-// ✅ bump key so old carts won't crash
 const CART_STORAGE_KEY = "svvf_cart_items_v3"
 
-function makeCartLineId(productId: string, size?: string | null) {
-  const s = (size ?? "").trim()
-  return s ? `${productId}__${s}` : `${productId}__nosize`
+function makeCartKey(productId: string, size?: string | null) {
+  return `${productId}__${(size ?? "").trim().toLowerCase()}`
 }
 
 export function CartProvider({ children }: { children: ReactNode }) {
@@ -52,7 +43,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (!stored) return []
       const parsed = JSON.parse(stored)
       if (!Array.isArray(parsed)) return []
-      return parsed.filter((x: any) => typeof x?.id === "string" && typeof x?.product_id === "string")
+      return parsed.filter((x: any) => typeof x?.cart_key === "string")
     } catch {
       return []
     }
@@ -62,48 +53,35 @@ export function CartProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items))
   }, [items])
 
-  const addToCart = (product: Product, selectedSize?: string | null) => {
-    const cartLineId = makeCartLineId(product.id, selectedSize)
+  const addToCart = (product: Product, selectedSize: string | null = null) => {
+    const key = makeCartKey(product.id, selectedSize)
 
     setItems((prev) => {
-      const found = prev.find((p) => p.id === cartLineId)
+      const found = prev.find((p) => p.cart_key === key)
 
       if (found) {
-        toast.success(`Updated ${product.name}${selectedSize ? ` (${selectedSize})` : ""}`)
-        return prev.map((p) =>
-          p.id === cartLineId ? { ...p, quantity: p.quantity + 1 } : p
-        )
+        return prev.map((p) => (p.cart_key === key ? { ...p, quantity: p.quantity + 1 } : p))
       }
 
-      toast.success(`Added ${product.name}${selectedSize ? ` (${selectedSize})` : ""}`)
-
-      const item: CartItem = {
-        id: cartLineId,
-        product_id: product.id,
-        name: product.name,
-        price: Number(product.price),
-        image_url: product.image_url ?? "",
-        category: product.category ?? "",
-        description: product.description ?? "",
-        stock: product.stock ?? 0,
+      const row: CartItem = {
+        ...product,
         quantity: 1,
-        selected_size: selectedSize ? String(selectedSize) : null,
+        selected_size: selectedSize,
+        cart_key: key,
       }
-
-      return [...prev, item]
+      return [...prev, row]
     })
+
+    toast.success(`Added ${product.name}${selectedSize ? ` (${selectedSize})` : ""}`)
   }
 
-  const removeFromCart = (cartLineId: string) => {
-    setItems((prev) => prev.filter((p) => p.id !== cartLineId))
+  const removeFromCart = (cartKey: string) => {
+    setItems((prev) => prev.filter((p) => p.cart_key !== cartKey))
   }
 
-  const updateQuantity = (cartLineId: string, quantity: number) => {
-    if (quantity < 1) return removeFromCart(cartLineId)
-
-    setItems((prev) =>
-      prev.map((p) => (p.id === cartLineId ? { ...p, quantity } : p))
-    )
+  const updateQuantity = (cartKey: string, quantity: number) => {
+    if (quantity < 1) return removeFromCart(cartKey)
+    setItems((prev) => prev.map((p) => (p.cart_key === cartKey ? { ...p, quantity } : p)))
   }
 
   const clearCart = () => {
