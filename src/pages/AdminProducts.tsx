@@ -8,7 +8,9 @@ type Product = {
   id: string
   name: string
   price: number
-  image_url: string | null
+  image: string | null          // ✅ NEW main field
+  image_url: string | null      // ✅ keep for backward compatibility
+  images: string[] | null       // ✅ extra images array
   category: string | null
   description: string | null
   stock: number | null
@@ -34,7 +36,6 @@ export default function AdminProducts() {
   const [page, setPage] = useState(1)
   const [hasNext, setHasNext] = useState(false)
 
-  // modal-ish simple edit state (no UI library needed)
   const [editing, setEditing] = useState<Product | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -43,7 +44,8 @@ export default function AdminProducts() {
     price: "",
     stock: "",
     category: "",
-    image_url: "",
+    image: "",     // ✅ main image
+    images: "",    // ✅ comma separated URLs
     description: "",
   })
 
@@ -53,7 +55,8 @@ export default function AdminProducts() {
       price: "",
       stock: "",
       category: "",
-      image_url: "",
+      image: "",
+      images: "",
       description: "",
     })
   }
@@ -70,7 +73,8 @@ export default function AdminProducts() {
       price: String(p.price ?? ""),
       stock: String(p.stock ?? 0),
       category: p.category ?? "",
-      image_url: p.image_url ?? "",
+      image: p.image ?? p.image_url ?? "",
+      images: (p.images ?? []).join(", "),
       description: p.description ?? "",
     })
   }
@@ -85,7 +89,7 @@ export default function AdminProducts() {
 
       let qy = supabase
         .from("products")
-        .select("id, name, price, image_url, category, description, stock, created_at, updated_at")
+        .select("id, name, price, image, image_url, images, category, description, stock, created_at, updated_at")
         .order("created_at", { ascending: false })
         .range(from, to)
 
@@ -117,13 +121,11 @@ export default function AdminProducts() {
     }
   }
 
-  // ✅ load products
   useEffect(() => {
     load(1, "")
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // ✅ load categories (for dropdown)
   useEffect(() => {
     const loadCategories = async () => {
       const { data, error } = await supabase
@@ -180,12 +182,24 @@ export default function AdminProducts() {
 
     setSaving(true)
     try {
+      const image = form.image.trim() || null
+
+      const imagesArr =
+        form.images.trim()
+          ? form.images
+              .split(",")
+              .map((x) => x.trim())
+              .filter(Boolean)
+          : null
+
       const payload = {
         name: form.name.trim(),
         price: Number(form.price),
         stock: Number(form.stock),
         category: form.category.trim() || null,
-        image_url: form.image_url.trim() || null,
+        image,                 // ✅ new
+        image_url: image,      // ✅ backward compatible
+        images: imagesArr,     // ✅ extra images array
         description: form.description.trim() || null,
         updated_at: new Date().toISOString(),
       }
@@ -203,7 +217,6 @@ export default function AdminProducts() {
         toast.success("Product created ✅")
       }
 
-      // close editor
       setEditing(null)
       resetForm()
       load(page, query)
@@ -246,7 +259,6 @@ export default function AdminProducts() {
           </div>
         </div>
 
-        {/* Search + Pagination (same style idea as AdminOrders) */}
         <Card>
           <CardContent className="p-4 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -283,7 +295,6 @@ export default function AdminProducts() {
           </CardContent>
         </Card>
 
-        {/* Editor (create/edit) */}
         <Card>
           <CardHeader>
             <CardTitle>{editing ? "Edit Product" : "Create Product"}</CardTitle>
@@ -336,11 +347,21 @@ export default function AdminProducts() {
               </div>
 
               <div className="md:col-span-2">
-                <label className="text-sm font-medium">Image URL</label>
+                <label className="text-sm font-medium">Main Image URL</label>
                 <input
                   className="w-full border p-2 rounded mt-1"
-                  value={form.image_url}
-                  onChange={(e) => setForm((f) => ({ ...f, image_url: e.target.value }))}
+                  value={form.image}
+                  onChange={(e) => setForm((f) => ({ ...f, image: e.target.value }))}
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="text-sm font-medium">Extra Image URLs (comma separated)</label>
+                <input
+                  className="w-full border p-2 rounded mt-1"
+                  placeholder="url1.jpg, url2.jpg"
+                  value={form.images}
+                  onChange={(e) => setForm((f) => ({ ...f, images: e.target.value }))}
                 />
               </div>
 
@@ -379,7 +400,6 @@ export default function AdminProducts() {
           </CardContent>
         </Card>
 
-        {/* Product list */}
         {loading ? (
           <div className="p-10 text-center">Loading...</div>
         ) : visible.length === 0 ? (
@@ -407,11 +427,17 @@ export default function AdminProducts() {
                   </div>
                 </div>
 
-                {p.image_url ? (
+                {(p.image || p.image_url) ? (
                   <div className="text-sm">
-                    <a className="underline" href={p.image_url} target="_blank" rel="noreferrer">
-                      View Image
+                    <a className="underline" href={p.image ?? p.image_url ?? ""} target="_blank" rel="noreferrer">
+                      View Main Image
                     </a>
+                  </div>
+                ) : null}
+
+                {Array.isArray(p.images) && p.images.length > 0 ? (
+                  <div className="text-sm text-muted-foreground">
+                    Extra Images: {p.images.length}
                   </div>
                 ) : null}
 

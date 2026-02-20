@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { useParams, Link } from "react-router-dom"
-import { supabase } from "@/lib/supabase"
+import { useLocation, Link } from "react-router-dom"
 import { useCart } from "@/contexts/CartContext"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -11,94 +10,91 @@ type ProductRow = {
   name: string
   price: number
   image_url: string | null
+  images: string[] | null // ✅ new (optional)
   category: string | null
   description: string | null
   stock: number | null
   sizes: string[] | null
 }
 
-type ProductImageRow = {
-  id: string
-  product_id: string
-  image_url: string
-  sort_order: number
+function useQuery() {
+  const { search } = useLocation()
+  return useMemo(() => new URLSearchParams(search), [search])
 }
 
-export default function ProductDetails() {
-  const { id } = useParams()
-  const { addToCart } = useCart()
-
-  const [product, setProduct] = useState<ProductRow | null>(null)
-  const [images, setImages] = useState<ProductImageRow[]>([])
+export default function Products() {
+  const [products, setProducts] = useState<ProductRow[]>([])
   const [loading, setLoading] = useState(true)
 
-  const [selectedSize, setSelectedSize] = useState<string>("")
-  const [activeImg, setActiveImg] = useState<string>("")
+  // per-product selected size
+  const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({})
 
-  useEffect(() => {
-    const load = async () => {
-      if (!id) return
-      setLoading(true)
+  const { addToCart } = useCart()
+  const q = useQuery()
 
-      try {
-        const { data: p, error: pe } = await supabase
-          .from("products")
-          .select("*")
-          .eq("id", id)
-          .maybeSingle()
+  const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
+  const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
 
-        if (pe) throw pe
-        if (!p) {
-          setProduct(null)
-          setImages([])
-          return
-        }
-
-        setProduct(p as ProductRow)
-
-        const { data: imgs, error: ie } = await supabase
-          .from("product_images")
-          .select("id, product_id, image_url, sort_order")
-          .eq("product_id", id)
-          .order("sort_order", { ascending: true })
-          .order("created_at", { ascending: true })
-
-        if (ie) throw ie
-        const imgRows = (imgs ?? []) as ProductImageRow[]
-        setImages(imgRows)
-
-        // ✅ active image: prefer product.image_url, else first extra image
-        const first =
-          (p.image_url ?? "") ||
-          (imgRows[0]?.image_url ?? "") ||
-          "https://via.placeholder.com/900x600?text=SVVF"
-        setActiveImg(first)
-      } catch (e: any) {
-        console.error(e)
-        toast.error(e?.message ?? "Failed to load product")
-      } finally {
-        setLoading(false)
-      }
+  const fetchProducts = async () => {
+    if (!SUPABASE_URL || !SUPABASE_KEY) {
+      toast.error("Missing Supabase env. Check VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY")
+      setProducts([])
+      setLoading(false)
+      return
     }
 
-    load()
-  }, [id])
+    setLoading(true)
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/products?select=*`, {
+        headers: {
+          apikey: SUPABASE_KEY,
+          authorization: `Bearer ${SUPABASE_KEY}`,
+        },
+      })
 
-  const allImages = useMemo(() => {
-    const base = product?.image_url ? [product.image_url] : []
-    const extra = images.map((x) => x.image_url)
-    // remove duplicates
-    const uniq = Array.from(new Set([...base, ...extra].filter(Boolean)))
-    return uniq.length ? uniq : ["https://via.placeholder.com/900x600?text=SVVF"]
-  }, [product, images])
+      if (!res.ok) {
+        const text = await res.text()
+        console.error("REST products error:", res.status, text)
+        toast.error(`Failed to load products (${res.status})`)
+        setProducts([])
+        return
+      }
 
-  const handleAdd = () => {
-    if (!product) return
+      const data = (await res.json()) as ProductRow[]
+      setProducts(data ?? [])
+    } catch (err: any) {
+      console.error("Products fetch crashed:", err)
+      toast.error(err?.message ?? "Network error while loading products")
+      setProducts([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchProducts()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // category filter (?category=...)
+  const categoryParam = (q.get("category") ?? "").trim().toLowerCase()
+
+  const filtered = useMemo(() => {
+    if (!categoryParam) return products
+    return (products ?? []).filter((p) => {
+      const cat = String(p.category ?? "").toLowerCase()
+      return cat === categoryParam || cat.includes(categoryParam)
+    })
+  }, [products, categoryParam])
+
+  const handleAddToCart = (product: ProductRow) => {
     const stock = product.stock ?? 0
     if (stock <= 0) return
 
     const hasSizes = Array.isArray(product.sizes) && product.sizes.length > 0
-    if (hasSizes && !selectedSize) {
+    const chosenSize = selectedSizes[product.id] ?? ""
+
+    if (hasSizes && !chosenSize) {
       toast.error("Please select a size")
       return
     }
@@ -108,102 +104,100 @@ export default function ProductDetails() {
         id: product.id,
         name: product.name,
         price: Number(product.price),
-        image_url: product.image_url ?? activeImg ?? "",
+        image_url: product.image_url ?? "",
         category: product.category ?? "",
         description: product.description ?? "",
         stock: product.stock ?? 0,
         sizes: product.sizes ?? null,
-      },
-      hasSizes ? selectedSize : null
+      } as any,
+      hasSizes ? chosenSize : null
     )
 
-    toast.success("Added to cart ✅")
+    toast.success(`${product.name} added ✅`)
   }
 
-  if (loading) return <div className="p-10 text-center">Loading...</div>
+  if (loading) return <div className="p-10 text-center">Loading products...</div>
 
-  if (!product) {
+  if (!filtered.length) {
     return (
       <div className="p-10 text-center text-muted-foreground">
-        Product not found. <Link className="text-primary underline" to="/products">Go back</Link>
+        No products found.
+        <div className="mt-4 flex items-center justify-center gap-2">
+          <Button variant="outline" onClick={fetchProducts}>
+            Retry
+          </Button>
+          {categoryParam && (
+            <Link to="/products">
+              <Button variant="outline">Clear Filter</Button>
+            </Link>
+          )}
+        </div>
       </div>
     )
   }
 
-  const stock = product.stock ?? 0
-  const hasSizes = Array.isArray(product.sizes) && product.sizes.length > 0
-
   return (
     <div className="section-padding">
-      <div className="container-custom max-w-4xl mx-auto">
-        <Card>
-          <CardContent className="p-4 md:p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Images */}
-            <div className="space-y-3">
+      <div className="container-custom grid grid-cols-1 md:grid-cols-3 gap-6">
+        {filtered.map((product) => {
+          const stock = product.stock ?? 0
+          const hasSizes = Array.isArray(product.sizes) && product.sizes.length > 0
+
+          return (
+            <Card key={product.id}>
               <img
-                src={activeImg || allImages[0]}
+                src={product.image_url ?? "https://via.placeholder.com/600x400?text=SVVF"}
                 alt={product.name}
-                className="w-full h-72 md:h-96 object-cover rounded"
+                className="h-48 w-full object-cover"
               />
 
-              {/* Thumbnails (minimal UI) */}
-              {allImages.length > 1 && (
-                <div className="flex gap-2 overflow-x-auto">
-                  {allImages.map((url) => (
-                    <button
-                      key={url}
-                      onClick={() => setActiveImg(url)}
-                      className={`border rounded overflow-hidden shrink-0 ${
-                        (activeImg || allImages[0]) === url ? "border-primary" : "border-border"
-                      }`}
-                      style={{ width: 72, height: 72 }}
-                      type="button"
-                    >
-                      <img src={url} className="w-full h-full object-cover" alt="thumb" />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+              <CardContent className="space-y-2">
+                <h3 className="font-bold">{product.name}</h3>
+                <p className="text-sm text-muted-foreground">{product.description ?? ""}</p>
 
-            {/* Details */}
-            <div className="space-y-3">
-              <h1 className="text-2xl font-bold">{product.name}</h1>
-              <p className="text-muted-foreground text-sm">{product.description ?? ""}</p>
-
-              <div className="flex items-center justify-between">
-                <p className="text-xl font-bold">₹{Number(product.price).toFixed(2)}</p>
+                <p className="font-bold">₹{product.price}</p>
                 <p className="text-xs">Stock: {stock}</p>
-              </div>
 
-              {hasSizes && (
-                <div>
-                  <label className="block text-sm font-medium mb-1">Select Size</label>
-                  <select
-                    className="w-full border rounded px-3 py-2"
-                    value={selectedSize}
-                    onChange={(e) => setSelectedSize(e.target.value)}
-                  >
-                    <option value="">-- Choose --</option>
-                    {product.sizes!.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
+                {hasSizes && (
+                  <div className="pt-1">
+                    <label className="block text-xs font-medium mb-1">Select Size</label>
+                    <select
+                      className="w-full border rounded px-2 py-2 text-sm"
+                      value={selectedSizes[product.id] ?? ""}
+                      onChange={(e) =>
+                        setSelectedSizes((prev) => ({
+                          ...prev,
+                          [product.id]: e.target.value,
+                        }))
+                      }
+                    >
+                      <option value="">-- Choose --</option>
+                      {product.sizes!.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
-              <Button className="w-full" disabled={stock <= 0} onClick={handleAdd}>
-                {stock <= 0 ? "Out of Stock" : "Add to Cart"}
-              </Button>
+                <Link to={`/product/${product.id}`} className="block">
+                  <Button variant="outline" className="w-full">
+                    View Details
+                  </Button>
+                </Link>
 
-              <Link to="/products" className="block text-center text-sm text-primary hover:underline">
-                ← Back to Products
-              </Link>
-            </div>
-          </CardContent>
-        </Card>
+                <Button
+                  className="w-full"
+                  disabled={stock <= 0}
+                  onClick={() => handleAddToCart(product)}
+                >
+                  {stock <= 0 ? "Out of Stock" : "Add to Cart"}
+                </Button>
+              </CardContent>
+            </Card>
+          )
+        })}
       </div>
     </div>
   )
