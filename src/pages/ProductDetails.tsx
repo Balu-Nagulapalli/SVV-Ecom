@@ -52,16 +52,16 @@ export default function ProductDetails() {
 
         if (error) throw error
 
-        setProduct(data as ProductRow)
+        const row = data as ProductRow
+        setProduct(row)
 
-        // ✅ default image
         const firstImg =
-          (data as any)?.image_url ||
-          (Array.isArray((data as any)?.images) ? (data as any).images[0] : "") ||
+          row.image_url ||
+          (Array.isArray(row.images) && row.images.length ? row.images[0] : "") ||
           ""
         setSelectedImage(firstImg)
 
-        // ✅ reset selected size when product loads
+        // ✅ reset size when product loads
         setSelectedSize("")
       } catch (e: any) {
         console.error(e)
@@ -77,11 +77,14 @@ export default function ProductDetails() {
 
   const handleAdd = () => {
     if (!product) return
+
     const stock = product.stock ?? 0
     if (stock <= 0) return
 
     const hasSizes = Array.isArray(product.sizes) && product.sizes.length > 0
-    if (hasSizes && !selectedSize) {
+    const chosen = selectedSize.trim()
+
+    if (hasSizes && !chosen) {
       toast.error("Please select a size")
       return
     }
@@ -97,10 +100,14 @@ export default function ProductDetails() {
         stock: product.stock ?? 0,
         sizes: product.sizes ?? null,
       },
-      hasSizes ? selectedSize : null
+      hasSizes ? chosen : null
     )
 
-    toast.success("Added to cart ✅")
+    toast.success(`Added ✅${hasSizes ? ` (${chosen})` : ""}`)
+
+    // ✅ IMPORTANT FIX:
+    // Force user to select size again next time they click "Add to Cart"
+    if (hasSizes) setSelectedSize("")
   }
 
   if (loading) return <div className="p-10 text-center">Loading...</div>
@@ -127,14 +134,12 @@ export default function ProductDetails() {
         {/* LEFT: Images */}
         <Card>
           <CardContent className="p-4 space-y-3">
-            {/* Main big image */}
             <img
               src={selectedImage || "https://via.placeholder.com/900x700?text=SVVF"}
               alt={product.name}
               className="w-full h-[380px] md:h-[460px] object-cover rounded"
             />
 
-            {/* Thumbnails */}
             {images.length > 1 && (
               <div className="flex gap-3 overflow-x-auto pb-1">
                 {images.map((img, i) => (
@@ -147,11 +152,7 @@ export default function ProductDetails() {
                     }`}
                     title="View image"
                   >
-                    <img
-                      src={img}
-                      alt={`thumb-${i}`}
-                      className="h-20 w-20 object-cover rounded"
-                    />
+                    <img src={img} alt={`thumb-${i}`} className="h-20 w-20 object-cover rounded" />
                   </button>
                 ))}
               </div>
@@ -168,7 +169,6 @@ export default function ProductDetails() {
             <div className="text-xl font-bold">₹{Number(product.price).toFixed(2)}</div>
             <div className="text-xs">Stock: {stock}</div>
 
-            {/* Size dropdown */}
             {hasSizes && (
               <div className="pt-2">
                 <label className="block text-xs font-medium mb-1">Select Size</label>

@@ -8,22 +8,41 @@ type Product = {
   id: string
   name: string
   price: number
-  image_url: string | null      // ✅ main image (DB)
-  images: string[] | null       // ✅ extra images array (DB)
+  image_url: string | null
+  images: string[] | null
   category: string | null
   description: string | null
   stock: number | null
+  sizes: string[] | null
   created_at?: string
   updated_at?: string
 }
 
-type CategoryRow = {
-  id: string
-  name: string
-  slug: string | null
-}
+type CategoryRow = { id: string; name: string; slug: string | null }
 
 const PAGE_SIZE = 10
+const BUCKET = "product-images"
+
+const DEFAULT_BANGLE_SIZES = ["2-2", "2-4", "2-6", "2-8", "2-10"]
+
+function isBangleCategory(cat?: string | null) {
+  return String(cat ?? "").toLowerCase().includes("bangle")
+}
+
+function splitCsv(s: string) {
+  return s
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean)
+}
+
+function unique(arr: string[]) {
+  return Array.from(new Set(arr))
+}
+
+function publicUrl(path: string) {
+  return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
+}
 
 export default function AdminProducts() {
   const [products, setProducts] = useState<Product[]>([])
@@ -38,14 +57,16 @@ export default function AdminProducts() {
   const [editing, setEditing] = useState<Product | null>(null)
   const [saving, setSaving] = useState(false)
 
+  // --- form
   const [form, setForm] = useState({
     name: "",
     price: "",
     stock: "",
     category: "",
-    image_url: "",  // ✅ main image
-    images: "",     // ✅ comma separated URLs
     description: "",
+    sizes: "", // comma separated
+    image_url: "", // optional manual URL
+    images: "", // optional manual extra URLs csv
   })
 
   const resetForm = () => {
@@ -54,10 +75,15 @@ export default function AdminProducts() {
       price: "",
       stock: "",
       category: "",
+      description: "",
+      sizes: "",
       image_url: "",
       images: "",
-      description: "",
     })
+    setMainFile(null)
+    setExtraFiles([])
+    setMainPreview("")
+    setExtraPreviews([])
   }
 
   const openCreate = () => {
@@ -72,12 +98,18 @@ export default function AdminProducts() {
       price: String(p.price ?? ""),
       stock: String(p.stock ?? 0),
       category: p.category ?? "",
+      description: p.description ?? "",
+      sizes: (p.sizes ?? []).join(", "),
       image_url: p.image_url ?? "",
       images: (p.images ?? []).join(", "),
-      description: p.description ?? "",
     })
+    setMainFile(null)
+    setExtraFiles([])
+    setMainPreview("")
+    setExtraPreviews([])
   }
 
+  // --- load
   const load = async (pageNum = page, qText = query) => {
     setLoading(true)
     setErrorMsg(null)
@@ -88,7 +120,7 @@ export default function AdminProducts() {
 
       let qy = supabase
         .from("products")
-        .select("id, name, price, image_url, images, category, description, stock, created_at, updated_at")
+        .select("id,name,price,image_url,images,category,description,stock,sizes,created_at,updated_at")
         .order("created_at", { ascending: false })
         .range(from, to)
 
@@ -100,7 +132,6 @@ export default function AdminProducts() {
 
       const { data, error } = await qy
       if (error) {
-        console.error("AdminProducts load error:", error)
         setProducts([])
         setHasNext(false)
         setErrorMsg(error.message)
@@ -111,7 +142,6 @@ export default function AdminProducts() {
       setHasNext(rows.length > PAGE_SIZE)
       setProducts(rows.slice(0, PAGE_SIZE))
     } catch (e: any) {
-      console.error("AdminProducts crashed:", e)
       setProducts([])
       setHasNext(false)
       setErrorMsg(e?.message ?? "Failed to load")
@@ -129,17 +159,10 @@ export default function AdminProducts() {
     const loadCategories = async () => {
       const { data, error } = await supabase
         .from("categories")
-        .select("id, name, slug")
+        .select("id,name,slug")
         .order("name", { ascending: true })
-
-      if (error) {
-        console.warn("Categories load failed:", error)
-        return
-      }
-
-      setCategories((data ?? []) as CategoryRow[])
+      if (!error) setCategories((data ?? []) as CategoryRow[])
     }
-
     loadCategories()
   }, [])
 
@@ -158,7 +181,6 @@ export default function AdminProducts() {
     setPage(p)
     load(p, query)
   }
-
   const prevPage = () => {
     if (page <= 1) return
     const p = page - 1
@@ -166,6 +188,44 @@ export default function AdminProducts() {
     load(p, query)
   }
 
+  // --- files + previews
+  const [mainFile, setMainFile] = useState<File | null>(null)
+  const [extraFiles, setExtraFiles] = useState<File[]>([])
+  const [mainPreview, setMainPreview] = useState<string>("")
+  const [extraPreviews, setExtraPreviews] = useState<string[]>([])
+
+  const handlePickMain = (f: File | null) => {
+    setMainFile(f)
+    if (!f) {
+      setMainPreview("")
+      return
+    }
+    const url = URL.createObjectURL(f)
+    setMainPreview(url)
+  }
+
+  // ✅ IMPORTANT: append extras when user selects again
+  const handlePickExtras = (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return
+
+    const newFiles = Array.from(fileList)
+    setExtraFiles((prev) => [...prev, ...newFiles])
+
+    const newPreviews = newFiles.map((f) => URL.createObjectURL(f))
+    setExtraPreviews((prev) => [...prev, ...newPreviews])
+  }
+
+  const removeExtraPicked = (idx: number) => {
+    setExtraFiles((prev) => prev.filter((_, i) => i !== idx))
+    setExtraPreviews((prev) => prev.filter((_, i) => i !== idx))
+  }
+
+  const clearPickedExtras = () => {
+    setExtraFiles([])
+    setExtraPreviews([])
+  }
+
+  // --- validation
   const validate = () => {
     if (!form.name.trim()) return "Name is required"
     const price = Number(form.price)
@@ -175,49 +235,115 @@ export default function AdminProducts() {
     return null
   }
 
+  async function uploadOne(productId: string, file: File, kind: "main" | "extra") {
+    const ext = (file.name.split(".").pop() || "jpg").toLowerCase()
+    const safeExt = ext.length > 5 ? "jpg" : ext
+    const path = `${productId}/${kind}-${Date.now()}-${Math.random().toString(16).slice(2)}.${safeExt}`
+
+    const { error } = await supabase.storage.from(BUCKET).upload(path, file, { upsert: true })
+    if (error) throw error
+    return publicUrl(path)
+  }
+
+  // --- save (ONE STEP)
   const save = async () => {
     const err = validate()
     if (err) return toast.error(err)
 
     setSaving(true)
     try {
-      const main = form.image_url.trim() || null
+      let productId = editing?.id
 
-      const imagesArr =
-        form.images.trim()
-          ? form.images
-              .split(",")
-              .map((x) => x.trim())
-              .filter(Boolean)
-          : null
-
-      const payload = {
-        name: form.name.trim(),
-        price: Number(form.price),
-        stock: Number(form.stock),
-        category: form.category.trim() || null,
-        image_url: main,        // ✅ DB main image
-        images: imagesArr,      // ✅ DB extra images array
-        description: form.description.trim() || null,
-        updated_at: new Date().toISOString(),
+      // sizes: csv -> array
+      let sizesArr = splitCsv(form.sizes)
+      if (sizesArr.length === 0 && isBangleCategory(form.category)) {
+        sizesArr = DEFAULT_BANGLE_SIZES
       }
+      const sizes = sizesArr.length ? unique(sizesArr) : null
 
-      if (editing) {
-        const { error } = await supabase.from("products").update(payload).eq("id", editing.id)
-        if (error) throw error
-        toast.success("Product updated ✅")
-      } else {
-        const { error } = await supabase.from("products").insert({
-          ...payload,
+      // 1) Create or Update base row first (to get productId)
+      if (!editing) {
+        const payload = {
+          name: form.name.trim(),
+          price: Number(form.price),
+          stock: Number(form.stock),
+          category: form.category.trim() || null,
+          description: form.description.trim() || null,
+          sizes,
           created_at: new Date().toISOString(),
-        })
-        if (error) throw error
-        toast.success("Product created ✅")
+          updated_at: new Date().toISOString(),
+        }
+
+        const { data: created, error: insertError } = await supabase
+          .from("products")
+          .insert(payload)
+          .select("id")
+          .single()
+
+        if (insertError) throw insertError
+        if (!created?.id) throw new Error("Product created but id not returned")
+
+        productId = created.id
+      } else {
+        const payload = {
+          name: form.name.trim(),
+          price: Number(form.price),
+          stock: Number(form.stock),
+          category: form.category.trim() || null,
+          description: form.description.trim() || null,
+          sizes,
+          updated_at: new Date().toISOString(),
+        }
+
+        const { error: updErr } = await supabase.from("products").update(payload).eq("id", editing.id)
+        if (updErr) throw updErr
       }
+
+      if (!productId) throw new Error("Missing product id")
+
+      // 2) Upload images (if user selected files)
+      let mainUrl: string | null = null
+      const extraUrls: string[] = []
+
+      if (mainFile) mainUrl = await uploadOne(productId, mainFile, "main")
+      for (const f of extraFiles) {
+        extraUrls.push(await uploadOne(productId, f, "extra"))
+      }
+
+      // 3) Also allow manual URLs (optional)
+      const manualMain = form.image_url.trim()
+      const manualExtras = splitCsv(form.images)
+
+      // If uploaded main exists, it wins; else manual main; else keep old on edit
+      const finalMain =
+        mainUrl ??
+        (manualMain ? manualMain : (editing?.image_url ?? null))
+
+      // extras: merge uploaded + manual + existing (on edit)
+      const existingExtras = editing?.images ?? []
+      const mergedExtras = unique([
+        ...existingExtras,
+        ...manualExtras,
+        ...extraUrls,
+      ]).filter((x) => x && x !== finalMain)
+
+      // 4) Update row with URLs
+      const { error: urlErr } = await supabase
+        .from("products")
+        .update({
+          image_url: finalMain,
+          images: mergedExtras.length ? mergedExtras : null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", productId)
+
+      if (urlErr) throw urlErr
+
+      toast.success(editing ? "Product updated ✅" : "Product created ✅")
 
       setEditing(null)
       resetForm()
-      load(page, query)
+      load(1, "")
     } catch (e: any) {
       console.error(e)
       toast.error(e?.message ?? "Save failed")
@@ -229,7 +355,6 @@ export default function AdminProducts() {
   const remove = async (p: Product) => {
     const ok = confirm(`Delete product "${p.name}"?`)
     if (!ok) return
-
     const { error } = await supabase.from("products").delete().eq("id", p.id)
     if (error) toast.error(error.message)
     else {
@@ -250,7 +375,6 @@ export default function AdminProducts() {
             <Button variant="outline" onClick={openCreate}>
               Add Product
             </Button>
-
             <Button variant="outline" onClick={() => load(page, query)} disabled={loading}>
               {loading ? "Refreshing..." : "Refresh"}
             </Button>
@@ -293,10 +417,12 @@ export default function AdminProducts() {
           </CardContent>
         </Card>
 
+        {/* Editor */}
         <Card>
           <CardHeader>
             <CardTitle>{editing ? "Edit Product" : "Create Product"}</CardTitle>
           </CardHeader>
+
           <CardContent className="p-4 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
@@ -322,6 +448,9 @@ export default function AdminProducts() {
                     </option>
                   ))}
                 </select>
+                <div className="text-xs text-muted-foreground mt-1">
+                  Tip: categories containing “bangle” will auto-use default sizes if empty.
+                </div>
               </div>
 
               <div>
@@ -345,12 +474,102 @@ export default function AdminProducts() {
               </div>
 
               <div className="md:col-span-2">
-                <label className="text-sm font-medium">Main Image URL</label>
+                <label className="text-sm font-medium">Sizes (comma separated)</label>
+                <input
+                  className="w-full border p-2 rounded mt-1"
+                  placeholder="2-2, 2-4, 2-6"
+                  value={form.sizes}
+                  onChange={(e) => setForm((f) => ({ ...f, sizes: e.target.value }))}
+                />
+              </div>
+
+              {/* Upload */}
+              <div className="md:col-span-2">
+                <label className="text-sm font-medium">Upload Main Image (file)</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="w-full border p-2 rounded mt-1"
+                  onChange={(e) => handlePickMain(e.target.files?.[0] ?? null)}
+                />
+
+                {(mainPreview || form.image_url) ? (
+                  <div className="mt-2 flex items-center gap-3">
+                    <img
+                      src={mainPreview || form.image_url}
+                      alt="main preview"
+                      className="h-20 w-20 object-cover rounded border"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setMainFile(null)
+                        setMainPreview("")
+                      }}
+                    >
+                      Remove Selected
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="text-sm font-medium">Upload Extra Images (multiple files)</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="w-full border p-2 rounded mt-1"
+                  onChange={(e) => {
+                    handlePickExtras(e.target.files)
+                    // allow selecting again same files
+                    e.currentTarget.value = ""
+                  }}
+                />
+
+                {extraPreviews.length > 0 ? (
+                  <div className="mt-2">
+                    <div className="flex gap-2 flex-wrap">
+                      {extraPreviews.map((src, idx) => (
+                        <div key={src + idx} className="relative">
+                          <img
+                            src={src}
+                            alt="extra preview"
+                            className="h-16 w-16 object-cover rounded border"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeExtraPicked(idx)}
+                            className="absolute -top-2 -right-2 bg-red-600 text-white text-xs px-2 py-1 rounded"
+                            title="Remove"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="mt-2">
+                      <Button type="button" variant="outline" onClick={clearPickedExtras}>
+                        Clear All Selected Extras
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+
+              {/* Optional manual URLs */}
+              <div className="md:col-span-2">
+                <label className="text-sm font-medium">Main Image URL (optional)</label>
                 <input
                   className="w-full border p-2 rounded mt-1"
                   value={form.image_url}
                   onChange={(e) => setForm((f) => ({ ...f, image_url: e.target.value }))}
                 />
+                <div className="text-xs text-muted-foreground mt-1">
+                  If you select a file above, upload will be used and this will be ignored.
+                </div>
               </div>
 
               <div className="md:col-span-2">
@@ -361,6 +580,9 @@ export default function AdminProducts() {
                   value={form.images}
                   onChange={(e) => setForm((f) => ({ ...f, images: e.target.value }))}
                 />
+                <div className="text-xs text-muted-foreground mt-1">
+                  If you upload extra files above, those URLs will be saved too.
+                </div>
               </div>
 
               <div className="md:col-span-2">
@@ -398,6 +620,7 @@ export default function AdminProducts() {
           </CardContent>
         </Card>
 
+        {/* List */}
         {loading ? (
           <div className="p-10 text-center">Loading...</div>
         ) : visible.length === 0 ? (
@@ -412,6 +635,9 @@ export default function AdminProducts() {
                     <div className="text-sm text-muted-foreground">
                       {p.category ?? "—"} • Stock: {p.stock ?? 0}
                     </div>
+                    {Array.isArray(p.sizes) && p.sizes.length > 0 ? (
+                      <div className="text-xs text-muted-foreground">Sizes: {p.sizes.join(", ")}</div>
+                    ) : null}
                   </div>
 
                   <div className="flex items-center gap-2">
