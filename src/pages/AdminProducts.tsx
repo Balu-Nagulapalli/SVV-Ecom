@@ -8,6 +8,7 @@ type Product = {
   id: string
   name: string
   price: number
+  mrp: number | null
   image_url: string | null
   images: string[] | null
   category: string | null
@@ -61,6 +62,7 @@ export default function AdminProducts() {
   const [form, setForm] = useState({
     name: "",
     price: "",
+    mrp: "",
     stock: "",
     category: "",
     description: "",
@@ -73,6 +75,7 @@ export default function AdminProducts() {
     setForm({
       name: "",
       price: "",
+      mrp: "",
       stock: "",
       category: "",
       description: "",
@@ -96,6 +99,7 @@ export default function AdminProducts() {
     setForm({
       name: p.name ?? "",
       price: String(p.price ?? ""),
+      mrp: p.mrp == null ? "" : String(p.mrp),
       stock: String(p.stock ?? 0),
       category: p.category ?? "",
       description: p.description ?? "",
@@ -120,7 +124,7 @@ export default function AdminProducts() {
 
       let qy = supabase
         .from("products")
-        .select("id,name,price,image_url,images,category,description,stock,sizes,created_at,updated_at")
+        .select("id,name,price,mrp,image_url,images,category,description,stock,sizes,created_at,updated_at")
         .order("created_at", { ascending: false })
         .range(from, to)
 
@@ -204,7 +208,7 @@ export default function AdminProducts() {
     setMainPreview(url)
   }
 
-  // ✅ IMPORTANT: append extras when user selects again
+  // ✅ append extras when user selects again
   const handlePickExtras = (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return
 
@@ -230,6 +234,14 @@ export default function AdminProducts() {
     if (!form.name.trim()) return "Name is required"
     const price = Number(form.price)
     if (!Number.isFinite(price) || price < 0) return "Price must be valid"
+
+    const mrpStr = form.mrp.trim()
+    if (mrpStr) {
+      const mrp = Number(mrpStr)
+      if (!Number.isFinite(mrp) || mrp < 0) return "MRP must be valid"
+      if (mrp < price) return "MRP should be >= Price"
+    }
+
     const stock = Number(form.stock)
     if (!Number.isFinite(stock) || stock < 0) return "Stock must be valid"
     return null
@@ -261,11 +273,14 @@ export default function AdminProducts() {
       }
       const sizes = sizesArr.length ? unique(sizesArr) : null
 
+      const mrpVal = form.mrp.trim() ? Number(form.mrp) : null
+
       // 1) Create or Update base row first (to get productId)
       if (!editing) {
         const payload = {
           name: form.name.trim(),
           price: Number(form.price),
+          mrp: mrpVal,
           stock: Number(form.stock),
           category: form.category.trim() || null,
           description: form.description.trim() || null,
@@ -288,6 +303,7 @@ export default function AdminProducts() {
         const payload = {
           name: form.name.trim(),
           price: Number(form.price),
+          mrp: mrpVal,
           stock: Number(form.stock),
           category: form.category.trim() || null,
           description: form.description.trim() || null,
@@ -314,18 +330,11 @@ export default function AdminProducts() {
       const manualMain = form.image_url.trim()
       const manualExtras = splitCsv(form.images)
 
-      // If uploaded main exists, it wins; else manual main; else keep old on edit
-      const finalMain =
-        mainUrl ??
-        (manualMain ? manualMain : (editing?.image_url ?? null))
+      const finalMain = mainUrl ?? (manualMain ? manualMain : editing?.image_url ?? null)
 
-      // extras: merge uploaded + manual + existing (on edit)
       const existingExtras = editing?.images ?? []
-      const mergedExtras = unique([
-        ...existingExtras,
-        ...manualExtras,
-        ...extraUrls,
-      ]).filter((x) => x && x !== finalMain)
+      const mergedExtras = unique([...existingExtras, ...manualExtras, ...extraUrls])
+        .filter((x) => x && x !== finalMain)
 
       // 4) Update row with URLs
       const { error: urlErr } = await supabase
@@ -454,13 +463,24 @@ export default function AdminProducts() {
               </div>
 
               <div>
-                <label className="text-sm font-medium">Price</label>
+                <label className="text-sm font-medium">Price (Selling)</label>
                 <input
                   type="number"
                   className="w-full border p-2 rounded mt-1"
                   value={form.price}
                   onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
                 />
+              </div>
+
+              <div>
+                <label className="text-sm font-medium">MRP (Original)</label>
+                <input
+                  type="number"
+                  className="w-full border p-2 rounded mt-1"
+                  value={form.mrp}
+                  onChange={(e) => setForm((f) => ({ ...f, mrp: e.target.value }))}
+                />
+                <div className="text-xs text-muted-foreground mt-1">Optional. Must be ≥ Price.</div>
               </div>
 
               <div>
@@ -493,7 +513,7 @@ export default function AdminProducts() {
                   onChange={(e) => handlePickMain(e.target.files?.[0] ?? null)}
                 />
 
-                {(mainPreview || form.image_url) ? (
+                {mainPreview || form.image_url ? (
                   <div className="mt-2 flex items-center gap-3">
                     <img
                       src={mainPreview || form.image_url}
@@ -523,7 +543,6 @@ export default function AdminProducts() {
                   className="w-full border p-2 rounded mt-1"
                   onChange={(e) => {
                     handlePickExtras(e.target.files)
-                    // allow selecting again same files
                     e.currentTarget.value = ""
                   }}
                 />
@@ -533,11 +552,7 @@ export default function AdminProducts() {
                     <div className="flex gap-2 flex-wrap">
                       {extraPreviews.map((src, idx) => (
                         <div key={src + idx} className="relative">
-                          <img
-                            src={src}
-                            alt="extra preview"
-                            className="h-16 w-16 object-cover rounded border"
-                          />
+                          <img src={src} alt="extra preview" className="h-16 w-16 object-cover rounded border" />
                           <button
                             type="button"
                             onClick={() => removeExtraPicked(idx)}
@@ -640,8 +655,12 @@ export default function AdminProducts() {
                     ) : null}
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-3">
                     <div className="font-semibold">₹{Number(p.price ?? 0).toFixed(2)}</div>
+                    {p.mrp != null && p.mrp > p.price ? (
+                      <div className="text-sm line-through text-muted-foreground">₹{Number(p.mrp).toFixed(2)}</div>
+                    ) : null}
+
                     <Button size="sm" variant="outline" onClick={() => openEdit(p)}>
                       Edit
                     </Button>

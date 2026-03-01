@@ -9,6 +9,7 @@ type ProductRow = {
   id: string
   name: string
   price: number
+  mrp: number | null
   image_url: string | null
   images: string[] | null
   category: string | null
@@ -22,14 +23,17 @@ function useQuery() {
   return useMemo(() => new URLSearchParams(search), [search])
 }
 
+function calcDiscountPct(mrp: number, price: number) {
+  if (!Number.isFinite(mrp) || !Number.isFinite(price) || mrp <= 0) return null
+  if (mrp <= price) return null
+  return Math.round(((mrp - price) / mrp) * 100)
+}
+
 export default function Products() {
   const [products, setProducts] = useState<ProductRow[]>([])
   const [loading, setLoading] = useState(true)
 
-  // ✅ state for dropdown UI
   const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({})
-
-  // ✅ ref for INSTANT value read/write (fixes double click issue)
   const selectedSizesRef = useRef<Record<string, string>>({})
 
   const { addToCart } = useCart()
@@ -94,8 +98,6 @@ export default function Products() {
     if (stock <= 0) return
 
     const hasSizes = Array.isArray(product.sizes) && product.sizes.length > 0
-
-    // ✅ read instantly from ref (not state)
     const chosenSize = (selectedSizesRef.current[product.id] ?? "").trim()
 
     if (hasSizes && !chosenSize) {
@@ -117,7 +119,6 @@ export default function Products() {
       hasSizes ? chosenSize : null
     )
 
-    // ✅ IMPORTANT: clear immediately so next click MUST choose again
     if (hasSizes) {
       selectedSizesRef.current[product.id] = ""
       setSelectedSizes((prev) => ({ ...prev, [product.id]: "" }))
@@ -153,6 +154,10 @@ export default function Products() {
           const stock = product.stock ?? 0
           const hasSizes = Array.isArray(product.sizes) && product.sizes.length > 0
 
+          const mrp = product.mrp == null ? null : Number(product.mrp)
+          const price = Number(product.price)
+          const pct = mrp != null ? calcDiscountPct(mrp, price) : null
+
           return (
             <Card key={product.id}>
               <img
@@ -165,7 +170,17 @@ export default function Products() {
                 <h3 className="font-bold">{product.name}</h3>
                 <p className="text-sm text-muted-foreground">{product.description ?? ""}</p>
 
-                <p className="font-bold">₹{product.price}</p>
+                {/* Price block */}
+                <div className="flex items-baseline gap-2">
+                  <div className="font-bold text-lg">₹{price.toFixed(2)}</div>
+                  {mrp != null && mrp > price ? (
+                    <div className="text-sm line-through text-muted-foreground">₹{mrp.toFixed(2)}</div>
+                  ) : null}
+                  {pct != null ? (
+                    <span className="text-xs px-2 py-1 rounded bg-green-600 text-white">{pct}% OFF</span>
+                  ) : null}
+                </div>
+
                 <p className="text-xs">Stock: {stock}</p>
 
                 {hasSizes && (
@@ -176,7 +191,7 @@ export default function Products() {
                       value={selectedSizes[product.id] ?? ""}
                       onChange={(e) => {
                         const v = e.target.value
-                        selectedSizesRef.current[product.id] = v // ✅ update ref instantly
+                        selectedSizesRef.current[product.id] = v
                         setSelectedSizes((prev) => ({ ...prev, [product.id]: v }))
                       }}
                     >

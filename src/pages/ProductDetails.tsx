@@ -10,12 +10,19 @@ type ProductRow = {
   id: string
   name: string
   price: number
+  mrp: number | null
   image_url: string | null
-  images: string[] | null // ✅ extra images
+  images: string[] | null
   category: string | null
   description: string | null
   stock: number | null
   sizes: string[] | null
+}
+
+function calcDiscountPct(mrp: number, price: number) {
+  if (!Number.isFinite(mrp) || !Number.isFinite(price) || mrp <= 0) return null
+  if (mrp <= price) return null
+  return Math.round(((mrp - price) / mrp) * 100)
 }
 
 export default function ProductDetails() {
@@ -46,7 +53,7 @@ export default function ProductDetails() {
       try {
         const { data, error } = await supabase
           .from("products")
-          .select("id,name,price,image_url,images,category,description,stock,sizes")
+          .select("id,name,price,mrp,image_url,images,category,description,stock,sizes")
           .eq("id", id)
           .single()
 
@@ -60,8 +67,6 @@ export default function ProductDetails() {
           (Array.isArray(row.images) && row.images.length ? row.images[0] : "") ||
           ""
         setSelectedImage(firstImg)
-
-        // ✅ reset size when product loads
         setSelectedSize("")
       } catch (e: any) {
         console.error(e)
@@ -104,9 +109,6 @@ export default function ProductDetails() {
     )
 
     toast.success(`Added ✅${hasSizes ? ` (${chosen})` : ""}`)
-
-    // ✅ IMPORTANT FIX:
-    // Force user to select size again next time they click "Add to Cart"
     if (hasSizes) setSelectedSize("")
   }
 
@@ -127,6 +129,10 @@ export default function ProductDetails() {
 
   const stock = product.stock ?? 0
   const hasSizes = Array.isArray(product.sizes) && product.sizes.length > 0
+
+  const price = Number(product.price)
+  const mrp = product.mrp == null ? null : Number(product.mrp)
+  const pct = mrp != null ? calcDiscountPct(mrp, price) : null
 
   return (
     <div className="section-padding">
@@ -166,7 +172,17 @@ export default function ProductDetails() {
             <h1 className="text-2xl font-bold">{product.name}</h1>
             <p className="text-sm text-muted-foreground">{product.description ?? ""}</p>
 
-            <div className="text-xl font-bold">₹{Number(product.price).toFixed(2)}</div>
+            {/* Price block */}
+            <div className="flex items-baseline gap-2">
+              <div className="text-2xl font-bold">₹{price.toFixed(2)}</div>
+              {mrp != null && mrp > price ? (
+                <div className="text-sm line-through text-muted-foreground">₹{mrp.toFixed(2)}</div>
+              ) : null}
+              {pct != null ? (
+                <span className="text-xs px-2 py-1 rounded bg-green-600 text-white">{pct}% OFF</span>
+              ) : null}
+            </div>
+
             <div className="text-xs">Stock: {stock}</div>
 
             {hasSizes && (
