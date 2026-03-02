@@ -79,12 +79,6 @@ export default function Checkout() {
     const phoneClean = phone.trim()
     if (phoneClean.length < 7 || phoneClean.length > 20) return "Enter a valid phone number"
 
-    // ✅ if any item has size requirement but not selected (extra safety)
-    for (const it of items as any[]) {
-      // if you added sizes feature, selected_size should exist when needed
-      // we won't block if it's null (because some products don't have sizes)
-    }
-
     return null
   }
 
@@ -97,6 +91,30 @@ export default function Checkout() {
       s.onerror = () => resolve(false)
       document.body.appendChild(s)
     })
+  }
+
+  // ✅ trigger order-confirmation email (customer + admin)
+  const fireOrderEmail = async (orderId: string) => {
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+    const hookSecret = import.meta.env.VITE_ORDER_HOOK_SECRET
+
+    if (!supabaseUrl || !hookSecret) {
+      console.warn("Missing VITE_SUPABASE_URL or VITE_ORDER_HOOK_SECRET")
+      return
+    }
+
+    try {
+      await fetch(`${supabaseUrl}/functions/v1/order-confirmation`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-hook-secret": hookSecret,
+        },
+        body: JSON.stringify({ order_id: orderId, event: "confirmed" }),
+      })
+    } catch (e) {
+      console.warn("Order email failed:", e)
+    }
   }
 
   const handleCOD = async () => {
@@ -134,6 +152,9 @@ export default function Checkout() {
       const orderCode = row?.order_code ?? ""
 
       if (!orderId) throw new Error("Order ID not returned")
+
+      // ✅ send email
+      await fireOrderEmail(orderId)
 
       clearCart()
       toast.success(`Order placed ✅ ${orderCode ? `(${orderCode})` : ""}`)
@@ -274,6 +295,9 @@ export default function Checkout() {
 
             if (!orderId) throw new Error("Order ID not returned")
 
+            // ✅ send email
+            await fireOrderEmail(orderId)
+
             clearCart()
             toast.success(`Payment successful ✅ ${orderCode ? `(${orderCode})` : ""}`)
             navigate(`/order-success/${orderId}`, { state: { orderCode } })
@@ -329,9 +353,7 @@ export default function Checkout() {
                 disabled={emailLocked}
               />
               {emailLocked && (
-                <p className="text-xs text-muted-foreground mt-1">
-                  Email auto-filled from your login.
-                </p>
+                <p className="text-xs text-muted-foreground mt-1">Email auto-filled from your login.</p>
               )}
             </div>
 
