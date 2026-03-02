@@ -63,16 +63,7 @@ function formatIST(iso: string) {
   })
 }
 
-// ✅ Animated count-up
-function CountUp({
-  value,
-  duration = 700,
-  decimals = 0,
-}: {
-  value: number
-  duration?: number
-  decimals?: number
-}) {
+function CountUp({ value, duration = 700, decimals = 0 }: { value: number; duration?: number; decimals?: number }) {
   const [display, setDisplay] = useState(0)
 
   useEffect(() => {
@@ -98,8 +89,8 @@ function CountUp({
 
 type AdminStats = {
   totalOrders: number
-  revenueCollected: number // delivered only
-  pendingRevenue: number // pending only
+  revenueCollected: number
+  pendingRevenue: number
   pendingOrders: number
   deliveredOrders: number
 }
@@ -118,7 +109,6 @@ export default function AdminOrders() {
 
   const [stats, setStats] = useState<AdminStats | null>(null)
 
-  // ✅ load orders
   const load = async (pageNum = page, qText = query, s = statusFilter, d = dateFilter) => {
     setLoading(true)
     setErrorMsg(null)
@@ -144,7 +134,8 @@ export default function AdminOrders() {
               id,
               quantity,
               price,
-              products ( name )
+              product_name,
+              selected_size
             )
           `
         )
@@ -160,9 +151,7 @@ export default function AdminOrders() {
       const qTrim = qText.trim()
       if (qTrim) {
         const safe = qTrim.replace(/%/g, "\\%").replace(/_/g, "\\_")
-        qy = qy.or(
-          `customer_email.ilike.%${safe}%,customer_name.ilike.%${safe}%,order_code.ilike.%${safe}%`
-        )
+        qy = qy.or(`customer_email.ilike.%${safe}%,customer_name.ilike.%${safe}%,order_code.ilike.%${safe}%`)
       }
 
       const { data, error } = await qy
@@ -187,30 +176,19 @@ export default function AdminOrders() {
     }
   }
 
-  // ✅ load stats
   const loadStats = async () => {
     try {
-      const { count: totalOrders, error: e1 } = await supabase
-        .from("orders")
-        .select("id", { count: "exact", head: true })
+      const { count: totalOrders, error: e1 } = await supabase.from("orders").select("id", { count: "exact", head: true })
       if (e1) throw e1
 
-      const { data: deliveredRows, error: e2 } = await supabase
-        .from("orders")
-        .select("total")
-        .eq("status", "delivered")
+      const { data: deliveredRows, error: e2 } = await supabase.from("orders").select("total").eq("status", "delivered")
       if (e2) throw e2
 
-      const { data: pendingRows, error: e3 } = await supabase
-        .from("orders")
-        .select("total")
-        .eq("status", "pending")
+      const { data: pendingRows, error: e3 } = await supabase.from("orders").select("total").eq("status", "pending")
       if (e3) throw e3
 
-      const revenueCollected =
-        (deliveredRows ?? []).reduce((s: number, r: any) => s + Number(r.total ?? 0), 0) || 0
-      const pendingRevenue =
-        (pendingRows ?? []).reduce((s: number, r: any) => s + Number(r.total ?? 0), 0) || 0
+      const revenueCollected = (deliveredRows ?? []).reduce((s: number, r: any) => s + Number(r.total ?? 0), 0) || 0
+      const pendingRevenue = (pendingRows ?? []).reduce((s: number, r: any) => s + Number(r.total ?? 0), 0) || 0
 
       setStats({
         totalOrders: totalOrders ?? 0,
@@ -245,20 +223,63 @@ export default function AdminOrders() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query])
 
-  const setStatus = async (orderId: string, status: string) => {
-    const { error } = await supabase.rpc("admin_update_order_status", {
-      p_order_id: orderId,
-      p_status: status,
-      p_note: null,
-    })
+  const sendStatusEmail = async (
+    orderId: string,
+    event: "shipped" | "delivered"
+  ) => {
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+    const hookSecret = import.meta.env.VITE_ORDER_HOOK_SECRET
 
-    if (error) toast.error(error.message)
-    else {
-      toast.success("Status updated")
-      load(page, query, statusFilter, dateFilter)
-      loadStats()
+    if (!supabaseUrl || !anonKey || !hookSecret) {
+      console.warn("Missing env vars for status email")
+      return
     }
+
+    // small delay to ensure DB status updated
+    await new Promise((r) => setTimeout(r, 700))
+
+    const res = await fetch(
+      `${supabaseUrl}/functions/v1/order-confirmation`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: anonKey,
+          "x-hook-secret": hookSecret,
+        },
+        body: JSON.stringify({
+          order_id: orderId,
+          event,
+        }),
+      }
+    )
+
+    const out = await res.json().catch(() => ({}))
+    console.log("Email response:", out)
   }
+  
+const setStatus = async (orderId: string, status: string) => {
+  const { error } = await supabase.rpc("admin_update_order_status", {
+    p_order_id: orderId,
+    p_status: status,
+    p_note: null,
+  })
+
+  if (error) {
+    toast.error(error.message)
+    return
+  }
+
+  toast.success("Status updated")
+  load(page, query, statusFilter, dateFilter)
+  loadStats()
+
+  // ✅ Send email only for shipped/delivered
+  if (status === "shipped" || status === "delivered") {
+    await sendStatusEmail(orderId, status)
+  }
+}
 
   const nextPage = () => {
     if (!hasNext) return
@@ -310,6 +331,7 @@ export default function AdminOrders() {
             "Order Total (₹)": Number(o.total ?? 0).toFixed(2),
             "Created At": formatIST(o.created_at),
             "Product Name": "",
+            Size: "",
             Quantity: "",
             "Item Price (₹)": "",
             "Item Total (₹)": "",
@@ -330,7 +352,8 @@ export default function AdminOrders() {
           Status: o.status ?? "",
           "Order Total (₹)": Number(o.total ?? 0).toFixed(2),
           "Created At": formatIST(o.created_at),
-          "Product Name": it.products?.name ?? "Product",
+          "Product Name": it.product_name ?? "Product",
+          Size: it.selected_size ?? "",
           Quantity: qty,
           "Item Price (₹)": price.toFixed(2),
           "Item Total (₹)": (price * qty).toFixed(2),
@@ -341,7 +364,6 @@ export default function AdminOrders() {
     const worksheet = XLSX.utils.json_to_sheet(rows)
     const workbook = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(workbook, worksheet, "Orders")
-
     XLSX.writeFile(workbook, `Admin_Orders_${new Date().toISOString().slice(0, 10)}.xlsx`)
     toast.success("Orders exported successfully ✅")
   }
@@ -437,20 +459,11 @@ export default function AdminOrders() {
               <div className="md:col-span-1">
                 <label className="text-sm font-medium">Status</label>
                 <div className="flex flex-wrap gap-2 mt-2">
-                  <Button
-                    size="sm"
-                    variant={statusFilter === "all" ? "default" : "outline"}
-                    onClick={() => setStatusFilter("all")}
-                  >
+                  <Button size="sm" variant={statusFilter === "all" ? "default" : "outline"} onClick={() => setStatusFilter("all")}>
                     all
                   </Button>
                   {STATUSES.map((s) => (
-                    <Button
-                      key={s}
-                      size="sm"
-                      variant={statusFilter === s ? "default" : "outline"}
-                      onClick={() => setStatusFilter(s)}
-                    >
+                    <Button key={s} size="sm" variant={statusFilter === s ? "default" : "outline"} onClick={() => setStatusFilter(s)}>
                       {s}
                     </Button>
                   ))}
@@ -460,32 +473,16 @@ export default function AdminOrders() {
               <div className="md:col-span-1">
                 <label className="text-sm font-medium">Date</label>
                 <div className="flex flex-wrap gap-2 mt-2">
-                  <Button
-                    size="sm"
-                    variant={dateFilter === "all" ? "default" : "outline"}
-                    onClick={() => setDateFilter("all")}
-                  >
+                  <Button size="sm" variant={dateFilter === "all" ? "default" : "outline"} onClick={() => setDateFilter("all")}>
                     all
                   </Button>
-                  <Button
-                    size="sm"
-                    variant={dateFilter === "today" ? "default" : "outline"}
-                    onClick={() => setDateFilter("today")}
-                  >
+                  <Button size="sm" variant={dateFilter === "today" ? "default" : "outline"} onClick={() => setDateFilter("today")}>
                     today
                   </Button>
-                  <Button
-                    size="sm"
-                    variant={dateFilter === "7days" ? "default" : "outline"}
-                    onClick={() => setDateFilter("7days")}
-                  >
+                  <Button size="sm" variant={dateFilter === "7days" ? "default" : "outline"} onClick={() => setDateFilter("7days")}>
                     last 7 days
                   </Button>
-                  <Button
-                    size="sm"
-                    variant={dateFilter === "month" ? "default" : "outline"}
-                    onClick={() => setDateFilter("month")}
-                  >
+                  <Button size="sm" variant={dateFilter === "month" ? "default" : "outline"} onClick={() => setDateFilter("month")}>
                     this month
                   </Button>
                 </div>
@@ -558,13 +555,7 @@ export default function AdminOrders() {
 
                   <div className="flex flex-wrap gap-2">
                     {STATUSES.map((s) => (
-                      <Button
-                        key={s}
-                        size="sm"
-                        variant={o.status === s ? "default" : "outline"}
-                        disabled={o.status === s}
-                        onClick={() => setStatus(o.id, s)}
-                      >
+                      <Button key={s} size="sm" variant={o.status === s ? "default" : "outline"} disabled={o.status === s} onClick={() => setStatus(o.id, s)}>
                         {s}
                       </Button>
                     ))}
@@ -572,14 +563,20 @@ export default function AdminOrders() {
 
                   <div className="border-t pt-3">
                     <p className="font-semibold mb-2">Items</p>
-                    {o.order_items?.map((it: any) => (
-                      <div key={it.id} className="flex justify-between text-sm">
-                        <span>
-                          {it.products?.name ?? "Product"} × {it.quantity}
-                        </span>
-                        <span>₹{Number(it.price ?? 0) * Number(it.quantity ?? 0)}</span>
-                      </div>
-                    ))}
+                    {o.order_items?.map((it: any) => {
+                      const qty = Number(it.quantity ?? 0)
+                      const price = Number(it.price ?? 0)
+                      const size = String(it.selected_size ?? "").trim()
+                      return (
+                        <div key={it.id} className="flex justify-between text-sm">
+                          <span>
+                            {it.product_name ?? "Product"}
+                            {size ? ` • Size: ${size}` : ""} × {qty}
+                          </span>
+                          <span>₹{(price * qty).toFixed(2)}</span>
+                        </div>
+                      )
+                    })}
                   </div>
                 </CardContent>
               </Card>
