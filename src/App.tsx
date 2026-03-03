@@ -1,3 +1,6 @@
+import PrivacyPolicy from "./pages/PrivacyPolicy"
+import RefundPolicy from "./pages/RefundPolicy"
+import Terms from "./pages/Terms"
 import ProductDetails from "@/pages/ProductDetails"
 import AdminReports from "@/pages/AdminReports"
 import AdminCategories from "@/pages/AdminCategories"
@@ -39,6 +42,9 @@ export default function App() {
   <Route path="/contact" element={<Contact />} />
   <Route path="/about" element={<About />} />
 
+    <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+    <Route path="/terms" element={<Terms />} />
+    <Route path="/refund-policy" element={<RefundPolicy />} />
   <Route
     path="/checkout"
     element={

@@ -144,7 +144,7 @@ Deno.serve(async (req: Request) => {
 
     const html = `
       <div style="font-family:Arial,Helvetica,sans-serif;max-width:650px;margin:0 auto;padding:18px">
-        <h2 style="margin:0 0 6px 0">SVVF Fancy Stores 🛍️</h2>
+        <h2 style="margin:0 0 6px 0">SVV Fancy & General Stores 🛍️</h2>
         <p style="margin:0 0 14px 0;color:#333">Hi ${escapeHtml(customerName)},</p>
         <p style="margin:0 0 16px 0;color:#111;font-weight:600">${heading}</p>
 
@@ -173,7 +173,7 @@ Deno.serve(async (req: Request) => {
 
         <hr style="border:none;border-top:1px solid #eee;margin:18px 0" />
 
-        <p style="margin:0;color:#555">Regards,<br/>SVV Fancy Stores Team<br/>
+        <p style="margin:0;color:#555">Regards,<br/>SVV Fancy & General Stores Team<br/>
           <a href="https://svvfancystores.app" target="_blank">svvfancystores.app</a>
         </p>
       </div>
@@ -202,7 +202,7 @@ Deno.serve(async (req: Request) => {
       `Total: ${money(totalValue)}`,
       ``,
       `Thanks,`,
-      `SVV Fancy Stores`,
+      `SVV Fancy & General Stores`,
       `https://svvfancystores.app`,
     ].join("\n")
 

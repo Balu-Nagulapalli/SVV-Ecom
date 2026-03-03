@@ -21,20 +21,16 @@ export interface CartItem extends Product {
 
 interface CartContextType {
   items: CartItem[]
-  addToCart: (product: Product, selectedSize?: string | null) => void
-  removeFromCart: (cartKey: string) => void
-  updateQuantity: (cartKey: string, quantity: number) => void
-  clearCart: () => void
+  addToCart: (product: Product, selectedSize?: string | null) => Promise<void>
+  removeFromCart: (cartKey: string) => Promise<void>
+  updateQuantity: (cartKey: string, quantity: number) => Promise<void>
+  clearCart: () => Promise<void>
   totalItems: number
   totalPrice: number
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined)
 
-/**
- * Optional: keep a local cache (ONLY for UI fast load),
- * DB is the source of truth.
- */
 const CART_STORAGE_KEY = "svvf_cart_items_db_cache_v1"
 
 function makeCartKey(productId: string, size?: string | null) {
@@ -61,8 +57,8 @@ type CartRow = {
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [userId, setUserId] = useState<string | null>(null)
+
   const [items, setItems] = useState<CartItem[]>(() => {
-    // quick cache for first paint (safe)
     try {
       const stored = localStorage.getItem(CART_STORAGE_KEY)
       if (!stored) return []
@@ -74,7 +70,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   })
 
-  // keep UI cache updated
   useEffect(() => {
     localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items))
   }, [items])
@@ -105,7 +100,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // load cart from DB when user logs in (or changes)
   useEffect(() => {
     if (!userId) {
-      // Login required: if user logs out, clear cart UI
       setItems([])
       return
     }
@@ -115,15 +109,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
         .from("cart_items")
         .select(
           `
-          id,
-          user_id,
-          product_id,
-          quantity,
-          selected_size,
-          products:products (
-            id,name,price,image_url,category,description,stock,sizes
-          )
-        `
+            id,
+            user_id,
+            product_id,
+            quantity,
+            selected_size,
+            products:products (
+              id,name,price,image_url,category,description,stock,sizes
+            )
+          `
         )
         .eq("user_id", userId)
         .order("created_at", { ascending: true })
@@ -134,7 +128,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         return
       }
 
-      const rows = (data ?? [] as unknown) as CartRow[]
+      const rows = (data ?? []) as unknown as CartRow[]
       const mapped: CartItem[] = rows
         .map((r) => {
           const p = r.products
@@ -163,17 +157,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
     load()
   }, [userId])
 
-  // helper: ensure logged in
-  const requireLogin = () => {
-    if (!userId) {
-      toast.error("Please login to use cart")
-      return false
+  // ✅ helper: ensure logged in (source of truth)
+  const requireLogin = async () => {
+    const { data } = await supabase.auth.getUser()
+    const uid = data?.user?.id ?? null
+
+    // keep local state in sync (important!)
+    if (uid !== userId) setUserId(uid)
+
+    if (!uid) {
+      toast.error("You should login to add items to cart")
+      return null
     }
-    return true
+    return uid
   }
 
-  const addToCart = (product: Product, selectedSize: string | null = null) => {
-    if (!requireLogin()) return
+  const addToCart = async (product: Product, selectedSize: string | null = null) => {
+    const uid = await requireLogin()
+    if (!uid) return
 
     const key = makeCartKey(product.id, selectedSize)
 
@@ -183,125 +184,122 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (found) {
         return prev.map((p) => (p.cart_key === key ? { ...p, quantity: p.quantity + 1 } : p))
       }
-      const row: CartItem = {
-        ...product,
-        quantity: 1,
-        selected_size: selectedSize,
-        cart_key: key,
-      }
-      return [...prev, row]
-    })
-
-    // DB upsert (source of truth)
-    ;(async () => {
-      // get existing row (by unique index user_id+product_id+selected_size)
-      const { data: existing, error: selErr } = await supabase
-        .from("cart_items")
-        .select("id,quantity")
-        .eq("user_id", userId!)
-        .eq("product_id", product.id)
-        .eq("selected_size", selectedSize)
-        .maybeSingle()
-
-      if (selErr) {
-        console.error("cart select error:", selErr)
-        toast.error(selErr.message)
-        return
-      }
-
-      if (existing?.id) {
-        const { error: updErr } = await supabase
-          .from("cart_items")
-          .update({ quantity: (existing.quantity ?? 1) + 1 })
-          .eq("id", existing.id)
-
-        if (updErr) {
-          console.error("cart update error:", updErr)
-          toast.error(updErr.message)
-          return
-        }
-      } else {
-        const { error: insErr } = await supabase.from("cart_items").insert({
-          user_id: userId,
-          product_id: product.id,
+      return [
+        ...prev,
+        {
+          ...product,
           quantity: 1,
           selected_size: selectedSize,
-        })
+          cart_key: key,
+        },
+      ]
+    })
 
-        if (insErr) {
-          console.error("cart insert error:", insErr)
-          toast.error(insErr.message)
-          return
-        }
+    // DB upsert
+    const { data: existing, error: selErr } = await supabase
+      .from("cart_items")
+      .select("id,quantity")
+      .eq("user_id", uid)
+      .eq("product_id", product.id)
+      .eq("selected_size", selectedSize)
+      .maybeSingle()
+
+    if (selErr) {
+      console.error("cart select error:", selErr)
+      toast.error(selErr.message)
+      return
+    }
+
+    if (existing?.id) {
+      const { error: updErr } = await supabase
+        .from("cart_items")
+        .update({ quantity: (existing.quantity ?? 1) + 1 })
+        .eq("id", existing.id)
+
+      if (updErr) {
+        console.error("cart update error:", updErr)
+        toast.error(updErr.message)
+        return
       }
-    })()
+    } else {
+      const { error: insErr } = await supabase.from("cart_items").insert({
+        user_id: uid,
+        product_id: product.id,
+        quantity: 1,
+        selected_size: selectedSize,
+      })
+
+      if (insErr) {
+        console.error("cart insert error:", insErr)
+        toast.error(insErr.message)
+        return
+      }
+    }
 
     toast.success(`Added ${product.name}${selectedSize ? ` (${selectedSize})` : ""}`)
   }
 
-  const removeFromCart = (cartKey: string) => {
-    if (!requireLogin()) return
+  const removeFromCart = async (cartKey: string) => {
+    const uid = await requireLogin()
+    if (!uid) return
 
     const target = items.find((x) => x.cart_key === cartKey)
     setItems((prev) => prev.filter((p) => p.cart_key !== cartKey))
 
-    ;(async () => {
-      if (!target) return
-      const { error } = await supabase
-        .from("cart_items")
-        .delete()
-        .eq("user_id", userId!)
-        .eq("product_id", target.id)
-        .eq("selected_size", target.selected_size)
+    if (!target) return
 
-      if (error) {
-        console.error("cart delete error:", error)
-        toast.error(error.message)
-      }
-    })()
+    const { error } = await supabase
+      .from("cart_items")
+      .delete()
+      .eq("user_id", uid)
+      .eq("product_id", target.id)
+      .eq("selected_size", target.selected_size)
+
+    if (error) {
+      console.error("cart delete error:", error)
+      toast.error(error.message)
+    }
   }
 
-  const updateQuantity = (cartKey: string, quantity: number) => {
-    if (!requireLogin()) return
+  const updateQuantity = async (cartKey: string, quantity: number) => {
+    const uid = await requireLogin()
+    if (!uid) return
 
     const target = items.find((x) => x.cart_key === cartKey)
     if (!target) return
 
     if (quantity < 1) {
-      removeFromCart(cartKey)
+      await removeFromCart(cartKey)
       return
     }
 
     setItems((prev) => prev.map((p) => (p.cart_key === cartKey ? { ...p, quantity } : p)))
 
-    ;(async () => {
-      const { error } = await supabase
-        .from("cart_items")
-        .update({ quantity })
-        .eq("user_id", userId!)
-        .eq("product_id", target.id)
-        .eq("selected_size", target.selected_size)
+    const { error } = await supabase
+      .from("cart_items")
+      .update({ quantity })
+      .eq("user_id", uid)
+      .eq("product_id", target.id)
+      .eq("selected_size", target.selected_size)
 
-      if (error) {
-        console.error("cart qty error:", error)
-        toast.error(error.message)
-      }
-    })()
+    if (error) {
+      console.error("cart qty error:", error)
+      toast.error(error.message)
+    }
   }
 
-  const clearCart = () => {
-    if (!requireLogin()) return
+  const clearCart = async () => {
+    const uid = await requireLogin()
+    if (!uid) return
 
     setItems([])
     toast.info("Cart cleared")
 
-    ;(async () => {
-      const { error } = await supabase.from("cart_items").delete().eq("user_id", userId!)
-      if (error) {
-        console.error("clear cart error:", error)
-        toast.error(error.message)
-      }
-    })()
+    const { error } = await supabase.from("cart_items").delete().eq("user_id", uid)
+    if (error) {
+      console.error("clear cart error:", error)
+      toast.error(error.message)
+    }
   }
 
   const totalItems = useMemo(() => items.reduce((s, i) => s + i.quantity, 0), [items])

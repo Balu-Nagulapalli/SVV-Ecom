@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react"
 import { supabase } from "../lib/supabase"
-import { Link, useNavigate } from "react-router-dom"
+import { Link } from "react-router-dom"
+import { useCart } from "@/contexts/CartContext"
 
 export default function Shop() {
   const [products, setProducts] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [categories, setCategories] = useState<any[]>([])
   const [selectedCategory, setSelectedCategory] = useState("all")
-  const navigate = useNavigate()
+
+  // ✅ Use CartContext (DB cart)
+  const { addToCart } = useCart()
 
   useEffect(() => {
     fetchProducts()
@@ -27,6 +30,7 @@ export default function Shop() {
 
     if (error) {
       console.error("Error fetching products:", error)
+      setProducts([])
     } else {
       setProducts(data ?? [])
     }
@@ -36,63 +40,6 @@ export default function Shop() {
   const fetchCategories = async () => {
     const { data, error } = await supabase.from("categories").select("*")
     if (!error && data) setCategories(data)
-  }
-
-  const addToCart = async (product: any) => {
-    // ✅ must be logged in
-    const { data: sess } = await supabase.auth.getSession()
-    const user = sess.session?.user
-
-    if (!user) {
-      alert("Please login to add items to cart.")
-      navigate("/auth") // change if your login route is different
-      return
-    }
-
-    const userId = user.id
-
-    // ✅ Check if item already in cart for this user
-    const { data: existing, error: exErr } = await supabase
-      .from("cart_items")
-      .select("id, quantity")
-      .eq("user_id", userId)
-      .eq("product_id", product.id)
-      .maybeSingle()
-
-    if (exErr) {
-      console.error("Cart lookup error:", exErr)
-      alert("Failed to add to cart")
-      return
-    }
-
-    if (existing) {
-      // ✅ Update quantity
-      const { error } = await supabase
-        .from("cart_items")
-        .update({ quantity: (existing.quantity ?? 0) + 1 })
-        .eq("id", existing.id)
-
-      if (error) {
-        console.error("Cart update error:", error)
-        alert("Failed to update cart")
-      } else {
-        alert("Cart updated!")
-      }
-    } else {
-      // ✅ Add new row
-      const { error } = await supabase.from("cart_items").insert({
-        user_id: userId,
-        product_id: product.id,
-        quantity: 1,
-      })
-
-      if (error) {
-        console.error("Cart insert error:", error)
-        alert("Failed to add to cart")
-      } else {
-        alert("Added to cart!")
-      }
-    }
   }
 
   if (loading) {
@@ -177,7 +124,7 @@ export default function Shop() {
                 <div className="flex justify-between items-center">
                   <div>
                     <span className="text-2xl font-bold text-blue-600">
-                      ${product.price}
+                      ₹{product.price}
                     </span>
                     <p className="text-xs text-gray-500 mt-1">
                       {product.stock} in stock
@@ -185,7 +132,21 @@ export default function Shop() {
                   </div>
 
                   <button
-                    onClick={() => addToCart(product)}
+                    onClick={() =>
+                      addToCart(
+                        {
+                          id: product.id,
+                          name: product.name,
+                          price: Number(product.price),
+                          image_url: product.image_url ?? "",
+                          category: product.category ?? "",
+                          description: product.description ?? "",
+                          stock: product.stock ?? 0,
+                          sizes: product.sizes ?? null,
+                        },
+                        null
+                      )
+                    }
                     disabled={product.stock === 0}
                     className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition disabled:bg-gray-400 disabled:cursor-not-allowed"
                   >
