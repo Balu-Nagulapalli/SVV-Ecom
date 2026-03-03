@@ -139,8 +139,8 @@ export default function Contact() {
 
               <div className="flex gap-3">
                 <Mail />
-                <a href="mailto:contact@svvstores.com" className="underline">
-                  contact@svvstores.com
+                <a href="mailto:svvfancystores@gmail.com" className="underline">
+                  svvfancystores@gmail.com
                 </a>
               </div>
 
