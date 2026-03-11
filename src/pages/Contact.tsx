@@ -120,8 +120,8 @@ export default function Contact() {
 
               <div className="flex gap-3">
                 <Phone />
-                <a href="tel:+919542071259" className="underline">
-                  +91 95420 71259
+                <a href="tel:+919949854891" className="underline">
+                  +91 99498 54891
                 </a>
               </div>
 

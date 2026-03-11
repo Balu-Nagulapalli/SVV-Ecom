@@ -55,7 +55,7 @@ export default function About() {
                     <strong className="text-foreground">Sri Veera Venkateswara Fancy and General Stores</strong> has been a trusted name in our community for providing quality products at affordable prices. What started as a small shop has grown into a comprehensive store serving hundreds of happy customers every day.
                   </p>
                   <p>
-                    We understand that our customers have diverse needs, which is why we offer a wide range of products including <strong className="text-foreground">fancy items, stationery, electrical goods, plumbing materials, and footwear</strong>. Our goal is to be your one-stop shop for all household and business needs.
+                    We understand that our customers have diverse needs, which is why we offer a wide range of products including <strong className="text-foreground">Fancy items, Stationery, Electrical goods, Hardware, Paints, Plumbing materials, and footwear</strong>. Our goal is to be your one-stop shop for all household and business needs.
                   </p>
                   <p>
                     Our dedicated team is always ready to assist you in finding the right products. We take pride in our customer service and ensure that every visitor leaves our store satisfied.

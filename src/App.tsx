@@ -2,6 +2,7 @@ import { BrowserRouter as Router, Routes, Route, useLocation } from "react-route
 import { AnimatePresence, motion } from "framer-motion"
 import { useEffect, useRef, useState } from "react"
 
+import AuthCallback from "@/pages/AuthCallback"
 import PrivacyPolicy from "./pages/PrivacyPolicy"
 import RefundPolicy from "./pages/RefundPolicy"
 import Terms from "./pages/Terms"
@@ -17,6 +18,7 @@ import Home from "@/pages/Home"
 import Products from "@/pages/Products"
 import Cart from "@/pages/Cart"
 import Checkout from "@/pages/Checkout"
+import Profile from "@/pages/Profile"
 import MyOrders from "@/pages/MyOrders"
 import OrderSuccess from "@/pages/OrderSuccess"
 import Auth from "@/pages/Auth"
@@ -139,6 +141,16 @@ function AnimatedRoutes() {
           <Route path="/product/:id" element={<ProductDetails />} />
           <Route path="/cart" element={<Cart />} />
           <Route path="/auth" element={<Auth />} />
+          <Route path="/auth/callback" element={<AuthCallback />} />
+
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <Profile />
+              </ProtectedRoute>
+            }
+          />
 
           <Route path="/gallery" element={<Gallery />} />
           <Route path="/contact" element={<Contact />} />

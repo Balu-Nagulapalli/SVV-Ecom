@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from "react-router-dom"
-import { useEffect, useMemo, useState } from "react"
-import { Menu, X, ShoppingCart, User, LogOut } from "lucide-react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { Menu, X, ShoppingCart, User, LogOut, ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useCart } from "@/contexts/CartContext"
 import { supabase } from "@/lib/supabase"
@@ -17,6 +17,9 @@ const navLinks = [
 
 export function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [isProfileOpen, setIsProfileOpen] = useState(false)
+  const profileRef = useRef<HTMLDivElement>(null)
+  
   const location = useLocation()
   const navigate = useNavigate()
   const { totalItems } = useCart()
@@ -45,6 +48,18 @@ export function Header() {
     }
   }, [])
 
+  // Close profile dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setIsProfileOpen(false)
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside)
+    return () => document.removeEventListener("mousedown", handleClickOutside)
+  }, [])
+
   const displayName = userName || userEmail || null
   const isAdmin = useMemo(() => isAdminEmail(userEmail), [userEmail])
 
@@ -55,6 +70,7 @@ export function Header() {
     if (error) return toast.error(error.message)
 
     toast.success("Logged out ✅")
+    setIsProfileOpen(false)
     navigate("/")
   }
 
@@ -105,7 +121,7 @@ export function Header() {
           </nav>
 
           {/* Action Buttons */}
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-4">
             {/* ✅ Hide cart for admin */}
             {!isAdmin && (
               <Link to="/cart" className="relative">
@@ -120,97 +136,122 @@ export function Header() {
               </Link>
             )}
 
-            {displayName ? (
-              <div className="hidden sm:flex items-center gap-3 w-full">
-                <div className="flex items-center gap-2">
-                  <div className="h-9 w-9 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center">
-                    {(displayName?.[0] ?? "U").toUpperCase()}
-                  </div>
-
-                  <div className="text-left leading-tight">
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-semibold line-clamp-1 max-w-[160px]">
-                        {displayName}
-                      </p>
-
-                      {/* ✅ Admin badge */}
-                      {isAdmin && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-destructive text-destructive-foreground font-bold">
-                          ADMIN
-                        </span>
-                      )}
+            {/* Profile Dropdown */}
+            <div className="relative" ref={profileRef}>
+              {displayName ? (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setIsProfileOpen(!isProfileOpen)}
+                    className="relative group"
+                  >
+                    <div className="h-8 w-8 rounded-full bg-primary/20 text-primary font-bold flex items-center justify-center">
+                      {(displayName?.[0] ?? "U").toUpperCase()}
                     </div>
+                  </Button>
 
-                    <div className="flex items-center gap-2">
-                      <Link
-                        to={ordersPath}
-                        className={`inline-flex items-center justify-center rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
-                          location.pathname === ordersPath
-                            ? "bg-primary text-primary-foreground"
-                            : "text-primary hover:bg-primary/10"
-                        }`}
-                      >
-                        {ordersLabel}
-                      </Link>
+                  {/* Profile Dropdown Menu */}
+                  {isProfileOpen && (
+                    <div className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden animate-fade-in z-50">
+                      {/* User Info Header */}
+                      <div className="bg-gradient-to-r from-primary/10 to-primary/5 p-4 border-b border-gray-200">
+                        <p className="text-xs text-gray-600">Logged in as</p>
+                        <p className="font-semibold text-gray-900 line-clamp-1">{displayName}</p>
+                        {isAdmin && (
+                          <span className="inline-block mt-2 text-[10px] px-2 py-0.5 rounded-full bg-destructive text-destructive-foreground font-bold">
+                            ADMIN
+                          </span>
+                        )}
+                      </div>
 
-                      {isAdmin && (
-                        <>
-                          <Link
-                            to={adminProductsPath}
-                            className={`inline-flex items-center justify-center rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
-                              location.pathname === adminProductsPath
-                                ? "bg-primary text-primary-foreground"
-                                : "text-primary hover:bg-primary/10"
-                            }`}
-                          >
-                            {adminProductsLabel}
-                          </Link>
+                      {/* Menu Items */}
+                      <div className="py-2">
+                        {/* Profile Data */}
+                        <button
+                          onClick={() => {
+                            navigate("/profile")
+                            setIsProfileOpen(false)
+                          }}
+                          className="w-full px-4 py-2.5 text-sm text-left text-foreground hover:bg-secondary flex items-center gap-3 transition-colors"
+                        >
+                          <User className="h-4 w-4 text-primary" />
+                          Profile Data
+                        </button>
 
-                          <Link
-                            to={adminCategoriesPath}
-                            className={`inline-flex items-center justify-center rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
-                              location.pathname === adminCategoriesPath
-                                ? "bg-primary text-primary-foreground"
-                                : "text-primary hover:bg-primary/10"
-                            }`}
-                          >
-                            {adminCategoriesLabel}
-                          </Link>
+                        {/* My Orders */}
+                        <Link
+                          to={ordersPath}
+                          onClick={() => setIsProfileOpen(false)}
+                          className="block w-full"
+                        >
+                          <button className="w-full px-4 py-2.5 text-sm text-left text-foreground hover:bg-secondary flex items-center gap-3 transition-colors">
+                            <ShoppingCart className="h-4 w-4 text-primary" />
+                            {ordersLabel}
+                          </button>
+                        </Link>
 
-                          <Link
-                            to={adminReportsPath}
-                            className={`inline-flex items-center justify-center rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
-                              location.pathname === adminReportsPath
-                                ? "bg-primary text-primary-foreground"
-                                : "text-primary hover:bg-primary/10"
-                            }`}
-                          >
-                            {adminReportsLabel}
-                          </Link>
-                        </>
-                      )}
+                        {/* Admin Links */}
+                        {isAdmin && (
+                          <>
+                            <div className="border-t border-gray-200 my-2"></div>
+                            <Link
+                              to={adminProductsPath}
+                              onClick={() => setIsProfileOpen(false)}
+                              className="block w-full"
+                            >
+                              <button className="w-full px-4 py-2.5 text-sm text-left text-foreground hover:bg-secondary flex items-center gap-3 transition-colors">
+                                📦 {adminProductsLabel}
+                              </button>
+                            </Link>
+
+                            <Link
+                              to={adminCategoriesPath}
+                              onClick={() => setIsProfileOpen(false)}
+                              className="block w-full"
+                            >
+                              <button className="w-full px-4 py-2.5 text-sm text-left text-foreground hover:bg-secondary flex items-center gap-3 transition-colors">
+                                🏷️ {adminCategoriesLabel}
+                              </button>
+                            </Link>
+
+                            <Link
+                              to={adminReportsPath}
+                              onClick={() => setIsProfileOpen(false)}
+                              className="block w-full"
+                            >
+                              <button className="w-full px-4 py-2.5 text-sm text-left text-foreground hover:bg-secondary flex items-center gap-3 transition-colors">
+                                📊 {adminReportsLabel}
+                              </button>
+                            </Link>
+                          </>
+                        )}
+
+                        <div className="border-t border-gray-200 my-2"></div>
+
+                        {/* Logout */}
+                        <button
+                          onClick={handleLogout}
+                          className="w-full px-4 py-2.5 text-sm text-left text-destructive hover:bg-destructive/5 flex items-center gap-3 transition-colors"
+                        >
+                          <LogOut className="h-4 w-4" />
+                          Logout
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                </div>
+                  )}
+                </>
+              ) : (
+                <Link to="/auth">
+                  <Button variant="outline" size="sm" className="gap-2">
+                    <User className="h-4 w-4" />
+                    <span className="hidden sm:inline">Login</span>
+                  </Button>
+                </Link>
+              )}
+            </div>
 
-                <Button
-                  size="sm"
-                  className="gap-2 bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                  onClick={handleLogout}
-                >
-                  <LogOut className="h-4 w-4" />
-                  Logout
-                </Button>
-              </div>
-            ) : (
-              <Link to="/auth" className="hidden sm:block">
-                <Button variant="outline" size="sm" className="gap-2">
-                  <User className="h-4 w-4" />
-                  Login
-                </Button>
-              </Link>
-            )}
-
+            {/* Mobile Menu Toggle */}
             <Button
               variant="ghost"
               size="icon"
@@ -239,66 +280,6 @@ export function Header() {
                   {link.label}
                 </Link>
               ))}
-
-              {displayName ? (
-                <>
-                  <Link
-                    to={ordersPath}
-                    onClick={() => setIsMenuOpen(false)}
-                    className="px-4 py-3 rounded-lg text-sm font-medium text-foreground hover:bg-secondary"
-                  >
-                    {ordersLabel}
-                  </Link>
-
-                  {isAdmin && (
-                    <>
-                      <Link
-                        to={adminProductsPath}
-                        onClick={() => setIsMenuOpen(false)}
-                        className="px-4 py-3 rounded-lg text-sm font-medium text-foreground hover:bg-secondary"
-                      >
-                        {adminProductsLabel}
-                      </Link>
-
-                      <Link
-                        to={adminCategoriesPath}
-                        onClick={() => setIsMenuOpen(false)}
-                        className="px-4 py-3 rounded-lg text-sm font-medium text-foreground hover:bg-secondary"
-                      >
-                        {adminCategoriesLabel}
-                      </Link>
-
-                      <Link
-                        to={adminReportsPath}
-                        onClick={() => setIsMenuOpen(false)}
-                        className="px-4 py-3 rounded-lg text-sm font-medium text-foreground hover:bg-secondary"
-                      >
-                        {adminReportsLabel}
-                      </Link>
-                    </>
-                  )}
-
-                  <button
-                    onClick={() => {
-                      setIsMenuOpen(false)
-                      handleLogout()
-                    }}
-                    className="px-4 py-3 rounded-lg text-sm font-medium text-left text-foreground hover:bg-secondary flex items-center gap-2"
-                  >
-                    <LogOut className="h-4 w-4" />
-                    Logout
-                  </button>
-                </>
-              ) : (
-                <Link
-                  to="/auth"
-                  onClick={() => setIsMenuOpen(false)}
-                  className="px-4 py-3 rounded-lg text-sm font-medium text-foreground hover:bg-secondary flex items-center gap-2"
-                >
-                  <User className="h-4 w-4" />
-                  Login / Register
-                </Link>
-              )}
             </div>
           </nav>
         )}

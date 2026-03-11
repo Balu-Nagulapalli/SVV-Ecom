@@ -169,8 +169,20 @@ export default function Home() {
       </section>
 
       {/* Categories Section */}
-      <section className="section-padding bg-background">
-        <div className="container-custom">
+      <section className="section-padding bg-background relative overflow-hidden">
+        {/* Professional background decoration with product icons */}
+        <div className="absolute inset-0 opacity-5 pointer-events-none">
+          <div className="absolute top-10 left-10 text-6xl">💍</div>
+          <div className="absolute top-20 right-20 text-5xl">📝</div>
+          <div className="absolute bottom-20 left-20 text-5xl">💡</div>
+          <div className="absolute bottom-10 right-10 text-6xl">👟</div>
+          <div className="absolute top-1/2 left-1/4 text-4xl">🔧</div>
+          <div className="absolute top-1/3 right-1/3 text-4xl">🎨</div>
+          <div className="absolute bottom-1/3 left-1/2 text-5xl">🖼️</div>
+          <div className="absolute top-2/3 right-1/4 text-4xl">⚡</div>
+        </div>
+        
+        <div className="container-custom relative z-10">
           <div className="text-center mb-12">
             <h2 className="text-2xl md:text-3xl font-bold mb-4">
               Our Product Categories
@@ -232,8 +244,22 @@ export default function Home() {
       </section>
 
       {/* Features Section */}
-      <section className="section-padding bg-secondary">
-        <div className="container-custom">
+      <section className="section-padding bg-secondary relative overflow-hidden">
+        {/* Professional background grid pattern */}
+        <div className="absolute inset-0 opacity-[0.03]">
+          <div className="absolute inset-0" style={{
+            backgroundImage: `radial-gradient(circle, currentColor 1px, transparent 1px)`,
+            backgroundSize: '40px 40px'
+          }}></div>
+        </div>
+        
+        {/* Subtle product category accents */}
+        <div className="absolute inset-0 opacity-5 pointer-events-none">
+          <div className="absolute top-5 left-5 text-9xl">🛍️</div>
+          <div className="absolute bottom-5 right-5 text-9xl">✨</div>
+        </div>
+        
+        <div className="container-custom relative z-10">
           <div className="text-center mb-12">
             <h2 className="text-2xl md:text-3xl font-bold mb-4">
               Why Choose Our Store?
@@ -260,9 +286,28 @@ export default function Home() {
       </section>
 
       {/* CTA Section */}
-      <section className="section-padding bg-background">
-        <div className="container-custom">
-          <Card>
+      <section className="section-padding bg-background relative overflow-hidden">
+        {/* Professional diagonal stripes background */}
+        <div className="absolute inset-0 opacity-[0.02]">
+          <div className="absolute inset-0" style={{
+            backgroundImage: `repeating-linear-gradient(
+              45deg,
+              transparent,
+              transparent 20px,
+              currentColor 20px,
+              currentColor 21px
+            )`
+          }}></div>
+        </div>
+        
+        {/* Corner decorative elements */}
+        <div className="absolute inset-0 opacity-5 pointer-events-none">
+          <div className="absolute top-0 left-0 text-7xl transform -translate-x-1/3 -translate-y-1/3">🏪</div>
+          <div className="absolute bottom-0 right-0 text-7xl transform translate-x-1/3 translate-y-1/3">📦</div>
+        </div>
+        
+        <div className="container-custom relative z-10">
+          <Card className="border border-primary/10 shadow-lg">
             <CardContent className="p-8 md:p-12 text-center">
               <h2 className="text-2xl md:text-3xl font-bold mb-4">
                 Visit Our Store Today!

@@ -41,7 +41,6 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    // ✅ Secret protection (from AdminOrders.tsx / triggers)
     const hookSecret = Deno.env.get("ORDER_HOOK_SECRET") ?? ""
     const got = req.headers.get("x-hook-secret") ?? ""
     if (!hookSecret || got !== hookSecret) {
@@ -53,7 +52,7 @@ Deno.serve(async (req: Request) => {
     const adminEmail = Deno.env.get("ADMIN_EMAIL") ?? ""
 
     const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? ""
-    const FROM_EMAIL = Deno.env.get("FROM_EMAIL") ?? "" // ex: SVVF Fancy Stores <no-reply@svvfancystores.app>
+    const FROM_EMAIL = Deno.env.get("FROM_EMAIL") ?? ""
 
     if (!RESEND_API_KEY || !FROM_EMAIL) {
       return json({ error: "Missing RESEND_API_KEY or FROM_EMAIL" }, 500, origin)
@@ -61,13 +60,12 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json().catch(() => ({} as any))
     const orderId = String((body as any)?.order_id ?? "")
-    const eventRaw = String((body as any)?.event ?? "").toLowerCase() // "shipped" | "delivered" | "" (confirmed)
+    const eventRaw = String((body as any)?.event ?? "").toLowerCase()
 
     if (!orderId) return json({ error: "Missing order_id" }, 400, origin)
 
     const sb = createClient(supabaseUrl, serviceKey)
 
-    // ✅ Pull fresh order + items
     const { data: order, error: oErr } = await sb
       .from("orders")
       .select("*")
@@ -84,14 +82,34 @@ Deno.serve(async (req: Request) => {
     if (iErr) return json({ error: iErr.message }, 400, origin)
 
     const customerName = String((order as any).customer_name ?? "Customer")
-    const customerEmail = String((order as any).customer_email ?? "")
+    const orderEmail = String((order as any).customer_email ?? "")
     const customerPhone = String((order as any).customer_phone ?? "-")
     const paymentId = String((order as any).payment_id ?? "-")
     const dbStatus = String((order as any).status ?? "").toLowerCase()
     const orderCode = String((order as any).order_code ?? (order as any).id)
 
-    // ✅ IMPORTANT FIX:
-    // If request sends event = shipped/delivered → SEND that email, don't skip due to DB read timing.
+    // ✅ Fetch profile to resolve correct email safely
+    let customerEmail = orderEmail
+    const userId = String((order as any).user_id ?? "")
+
+    if (userId) {
+      const { data: profile } = await sb
+        .from("profiles")
+        .select("email, auth_method, notification_email")
+        .eq("id", userId)
+        .maybeSingle()
+
+      const profileEmail =
+        profile?.auth_method === "phone"
+          ? profile?.notification_email ?? ""
+          : profile?.email ?? ""
+
+      // If order email is missing or hidden internal email, use profile-based email
+      if (!customerEmail || customerEmail.endsWith("@phone.svv")) {
+        customerEmail = profileEmail
+      }
+    }
+
     const effectiveEvent =
       eventRaw === "shipped" || eventRaw === "delivered"
         ? eventRaw
@@ -229,7 +247,7 @@ Deno.serve(async (req: Request) => {
     if (customerEmail) await send(customerEmail)
     if (adminEmail) await send(adminEmail)
 
-    return json({ ok: true, event: effectiveEvent })
+    return json({ ok: true, event: effectiveEvent, sent_to: customerEmail || null })
   } catch (err) {
     console.error(err)
     return json({ error: String((err as any)?.message ?? "Server error") }, 500)

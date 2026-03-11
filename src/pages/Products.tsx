@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useLocation, Link } from "react-router-dom"
 import { useCart } from "@/contexts/CartContext"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { toast } from "sonner"
 
 type ProductRow = {
@@ -149,75 +148,84 @@ export default function Products() {
 
   return (
     <div className="section-padding">
-      <div className="container-custom grid grid-cols-1 md:grid-cols-3 gap-6">
-        {filtered.map((product) => {
-          const stock = product.stock ?? 0
-          const hasSizes = Array.isArray(product.sizes) && product.sizes.length > 0
+      <div className="container-custom">
+        <h1 className="text-3xl font-bold mb-8">Products</h1>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5">
+          {filtered.map((product) => {
+            const stock = product.stock ?? 0
+            const hasSizes = Array.isArray(product.sizes) && product.sizes.length > 0
 
-          const mrp = product.mrp == null ? null : Number(product.mrp)
-          const price = Number(product.price)
-          const pct = mrp != null ? calcDiscountPct(mrp, price) : null
+            const mrp = product.mrp == null ? null : Number(product.mrp)
+            const price = Number(product.price)
+            const pct = mrp != null ? calcDiscountPct(mrp, price) : null
 
-          return (
-            <Card key={product.id}>
-              <img
-                src={product.image_url ?? "https://via.placeholder.com/600x400?text=SVVF"}
-                alt={product.name}
-                className="h-48 w-full object-cover"
-              />
-
-              <CardContent className="space-y-2">
-                <h3 className="font-bold">{product.name}</h3>
-                <p className="text-sm text-muted-foreground">{product.description ?? ""}</p>
-
-                {/* Price block */}
-                <div className="flex items-baseline gap-2">
-                  <div className="font-bold text-lg">₹{price.toFixed(2)}</div>
-                  {mrp != null && mrp > price ? (
-                    <div className="text-sm line-through text-muted-foreground">₹{mrp.toFixed(2)}</div>
-                  ) : null}
-                  {pct != null ? (
-                    <span className="text-xs px-2 py-1 rounded bg-green-600 text-white">{pct}% OFF</span>
-                  ) : null}
-                </div>
-
-                <p className="text-xs">Stock: {stock}</p>
-
-                {hasSizes && (
-                  <div className="pt-1">
-                    <label className="block text-xs font-medium mb-1">Select Size</label>
-                    <select
-                      className="w-full border rounded px-2 py-2 text-sm"
-                      value={selectedSizes[product.id] ?? ""}
-                      onChange={(e) => {
-                        const v = e.target.value
-                        selectedSizesRef.current[product.id] = v
-                        setSelectedSizes((prev) => ({ ...prev, [product.id]: v }))
-                      }}
-                    >
-                      <option value="">-- Choose --</option>
-                      {product.sizes!.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                <Link to={`/product/${product.id}`} className="block">
-                  <Button variant="outline" className="w-full">
-                    View Details
-                  </Button>
+            return (
+              <div key={product.id} className="border rounded-lg overflow-hidden hover:shadow-lg transition-shadow bg-white">
+                <Link to={`/product/${product.id}`}>
+                  <img
+                    src={product.image_url ?? "https://via.placeholder.com/600x400?text=SVVF"}
+                    alt={product.name}
+                    className="h-48 w-full object-cover hover:opacity-90 transition-opacity"
+                  />
                 </Link>
 
-                <Button className="w-full" disabled={stock <= 0} onClick={() => handleAddToCart(product)}>
-                  {stock <= 0 ? "Out of Stock" : "Add to Cart"}
-                </Button>
-              </CardContent>
-            </Card>
-          )
-        })}
+                <div className="p-4 space-y-2.5">
+                  <Link to={`/product/${product.id}`}>
+                    <h3 className="font-semibold text-base hover:text-primary transition-colors line-clamp-1">{product.name}</h3>
+                  </Link>
+                  
+                  <p className="text-sm text-gray-600 line-clamp-2">{product.description ?? ""}</p>
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-lg text-primary">₹{price.toFixed(2)}</span>
+                    {mrp != null && mrp > price && (
+                      <span className="text-sm line-through text-gray-400">₹{mrp.toFixed(2)}</span>
+                    )}
+                    {pct != null && (
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-medium">
+                        {pct}% OFF
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="text-xs text-gray-500">
+                    {stock > 0 ? `${stock} in stock` : "Out of stock"}
+                  </p>
+
+                  {hasSizes && (
+                    <div>
+                      <label className="block text-sm font-medium mb-1.5 text-gray-700">Size</label>
+                      <select
+                        className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                        value={selectedSizes[product.id] ?? ""}
+                        onChange={(e) => {
+                          const v = e.target.value
+                          selectedSizesRef.current[product.id] = v
+                          setSelectedSizes((prev) => ({ ...prev, [product.id]: v }))
+                        }}
+                      >
+                        <option value="">Choose size</option>
+                        {product.sizes!.map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  <Button 
+                    className="w-full h-10 text-sm" 
+                    disabled={stock <= 0} 
+                    onClick={() => handleAddToCart(product)}
+                  >
+                    {stock <= 0 ? "Out of Stock" : "Add to Cart"}
+                  </Button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
       </div>
     </div>
   )

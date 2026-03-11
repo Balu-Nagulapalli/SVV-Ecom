@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import { supabase } from "@/lib/supabase"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { useCart } from "@/contexts/CartContext"
 import { toast } from "sonner"
 
@@ -136,64 +135,87 @@ export default function ProductDetails() {
 
   return (
     <div className="section-padding">
-      <div className="container-custom grid grid-cols-1 md:grid-cols-2 gap-8">
-        {/* LEFT: Images */}
-        <Card>
-          <CardContent className="p-4 space-y-3">
-            <img
-              src={selectedImage || "https://via.placeholder.com/900x700?text=SVVF"}
-              alt={product.name}
-              className="w-full h-[380px] md:h-[460px] object-cover rounded"
-            />
+      <div className="container-custom max-w-6xl">
+        <div className="mb-4">
+          <Link to="/products" className="inline-flex items-center text-sm text-gray-600 hover:text-primary">
+            ← Back to Products
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          {/* LEFT: Images */}
+          <div className="space-y-4">
+            <div className="border rounded-lg overflow-hidden bg-white">
+              <img
+                src={selectedImage || "https://via.placeholder.com/900x700?text=SVVF"}
+                alt={product.name}
+                className="w-full h-[400px] lg:h-[500px] object-cover"
+              />
+            </div>
 
             {images.length > 1 && (
-              <div className="flex gap-3 overflow-x-auto pb-1">
+              <div className="flex gap-3 overflow-x-auto pb-2">
                 {images.map((img, i) => (
                   <button
                     key={img + i}
                     type="button"
                     onClick={() => setSelectedImage(img)}
-                    className={`shrink-0 rounded border ${
-                      selectedImage === img ? "border-primary" : "border-border"
+                    className={`shrink-0 rounded-lg border-2 overflow-hidden transition-all ${
+                      selectedImage === img 
+                        ? "border-primary shadow-md" 
+                        : "border-gray-200 hover:border-gray-300"
                     }`}
                     title="View image"
                   >
-                    <img src={img} alt={`thumb-${i}`} className="h-20 w-20 object-cover rounded" />
+                    <img 
+                      src={img} 
+                      alt={`thumb-${i}`} 
+                      className="h-20 w-20 object-cover" 
+                    />
                   </button>
                 ))}
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
 
-        {/* RIGHT: Details */}
-        <Card>
-          <CardContent className="p-6 space-y-3">
-            <h1 className="text-2xl font-bold">{product.name}</h1>
-            <p className="text-sm text-muted-foreground">{product.description ?? ""}</p>
-
-            {/* Price block */}
-            <div className="flex items-baseline gap-2">
-              <div className="text-2xl font-bold">₹{price.toFixed(2)}</div>
-              {mrp != null && mrp > price ? (
-                <div className="text-sm line-through text-muted-foreground">₹{mrp.toFixed(2)}</div>
-              ) : null}
-              {pct != null ? (
-                <span className="text-xs px-2 py-1 rounded bg-green-600 text-white">{pct}% OFF</span>
-              ) : null}
+          {/* RIGHT: Details */}
+          <div className="space-y-6">
+            <div>
+              <h1 className="text-3xl font-bold mb-3">{product.name}</h1>
+              <p className="text-gray-600 leading-relaxed">{product.description ?? ""}</p>
             </div>
 
-            <div className="text-xs">Stock: {stock}</div>
+            <div className="border-t border-b py-4">
+              <div className="flex items-center gap-3 flex-wrap">
+                <span className="text-3xl font-bold text-primary">₹{price.toFixed(2)}</span>
+                {mrp != null && mrp > price && (
+                  <span className="text-lg line-through text-gray-400">₹{mrp.toFixed(2)}</span>
+                )}
+                {pct != null && (
+                  <span className="px-3 py-1 rounded-full bg-green-100 text-green-700 font-semibold text-sm">
+                    Save {pct}%
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="text-sm">
+              <span className={`font-medium ${
+                stock > 0 ? "text-green-600" : "text-red-600"
+              }`}>
+                {stock > 0 ? `✓ ${stock} in stock` : "✗ Out of stock"}
+              </span>
+            </div>
 
             {hasSizes && (
-              <div className="pt-2">
-                <label className="block text-xs font-medium mb-1">Select Size</label>
+              <div>
+                <label className="block text-sm font-semibold mb-2 text-gray-700">Select Size</label>
                 <select
-                  className="w-full border rounded px-2 py-2 text-sm"
+                  className="w-full border border-gray-300 rounded-lg px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
                   value={selectedSize}
                   onChange={(e) => setSelectedSize(e.target.value)}
                 >
-                  <option value="">-- Choose --</option>
+                  <option value="">Choose a size</option>
                   {product.sizes!.map((s) => (
                     <option key={s} value={s}>
                       {s}
@@ -203,17 +225,17 @@ export default function ProductDetails() {
               </div>
             )}
 
-            <Button className="w-full" disabled={stock <= 0} onClick={handleAdd}>
-              {stock <= 0 ? "Out of Stock" : "Add to Cart"}
-            </Button>
-
-            <Link to="/products">
-              <Button variant="outline" className="w-full">
-                Back to Products
+            <div className="space-y-3">
+              <Button 
+                className="w-full h-12 text-base font-semibold" 
+                disabled={stock <= 0} 
+                onClick={handleAdd}
+              >
+                {stock <= 0 ? "Out of Stock" : "Add to Cart"}
               </Button>
-            </Link>
-          </CardContent>
-        </Card>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   )

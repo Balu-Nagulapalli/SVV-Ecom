@@ -11,6 +11,13 @@ type PlaceOrderRow = {
   order_code: string | null
 }
 
+type ProfileRow = {
+  email: string | null
+  auth_method: string | null
+  notification_email: string | null
+  phone: string | null
+}
+
 declare global {
   interface Window {
     Razorpay?: any
@@ -43,28 +50,49 @@ export default function Checkout() {
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    const init = async () => {
-      const { data } = await supabase.auth.getSession()
-      const userEmail = data.session?.user?.email ?? ""
-      if (userEmail) {
-        setEmail(userEmail)
-        setEmailLocked(true)
-      } else {
+    const loadCheckoutContact = async (sessionUser: any) => {
+      if (!sessionUser) {
         setEmail("")
         setEmailLocked(false)
+        setPhone("")
+        return
+      }
+
+      const authEmail = sessionUser.email ?? ""
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("email, auth_method, notification_email, phone")
+        .eq("id", sessionUser.id)
+        .maybeSingle<ProfileRow>()
+
+      let customerEmail =
+        profile?.auth_method === "phone"
+          ? profile?.notification_email ?? ""
+          : profile?.email ?? authEmail
+
+      // Hide internal auth email like 9949xxxx@phone.svv from checkout UI
+      if (customerEmail?.endsWith("@phone.svv")) {
+        customerEmail = ""
+      }
+
+      setEmail(customerEmail)
+      setEmailLocked(Boolean(customerEmail))
+
+      if (profile?.phone) {
+        setPhone(profile.phone)
       }
     }
+
+    const init = async () => {
+      const { data } = await supabase.auth.getSession()
+      await loadCheckoutContact(data.session?.user ?? null)
+    }
+
     init()
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      const userEmail = session?.user?.email ?? ""
-      if (userEmail) {
-        setEmail(userEmail)
-        setEmailLocked(true)
-      } else {
-        setEmail("")
-        setEmailLocked(false)
-      }
+    const { data: sub } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      await loadCheckoutContact(session?.user ?? null)
     })
 
     return () => sub.subscription.unsubscribe()
