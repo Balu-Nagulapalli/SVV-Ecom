@@ -17,7 +17,6 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
         if (cancelled) return
 
         if (error) {
-          console.error("getSession error:", error)
           // clear broken auth and send to login
           await supabase.auth.signOut()
           setOk(false)
@@ -36,7 +35,6 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
           navigate("/auth", { replace: true })
         }
       } catch (e) {
-        console.error("getSession crashed:", e)
         if (cancelled) return
         await supabase.auth.signOut()
         setOk(false)

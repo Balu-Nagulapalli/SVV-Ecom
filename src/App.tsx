@@ -21,6 +21,7 @@ import Checkout from "@/pages/Checkout"
 import Profile from "@/pages/Profile"
 import MyOrders from "@/pages/MyOrders"
 import OrderSuccess from "@/pages/OrderSuccess"
+import TrackOrder from "@/pages/TrackOrder"
 import Auth from "@/pages/Auth"
 import AdminOrders from "@/pages/AdminOrders"
 import NotFound from "@/pages/NotFound"
@@ -160,14 +161,7 @@ function AnimatedRoutes() {
           <Route path="/terms" element={<Terms />} />
           <Route path="/refund-policy" element={<RefundPolicy />} />
 
-          <Route
-            path="/checkout"
-            element={
-              <ProtectedRoute>
-                <Checkout />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="/checkout" element={<Checkout />} />
 
           <Route
             path="/orders"
@@ -214,14 +208,8 @@ function AnimatedRoutes() {
             }
           />
 
-          <Route
-            path="/order-success/:orderId"
-            element={
-              <ProtectedRoute>
-                <OrderSuccess />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="/order-success/:orderId" element={<OrderSuccess />} />
+          <Route path="/track-order" element={<TrackOrder />} />
 
           <Route path="*" element={<NotFound />} />
         </Routes>

@@ -80,7 +80,6 @@ serve(async (req) => {
 
     return new Response("OK")
   } catch (e: any) {
-    console.error(e)
     return new Response(e?.message ?? "Failed", { status: 500 })
   }
 })

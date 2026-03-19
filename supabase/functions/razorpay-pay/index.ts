@@ -14,6 +14,63 @@ function json(resBody: unknown, status = 200) {
   });
 }
 
+function normalizeGuestEmail(raw: string) {
+  const s = String(raw ?? "").trim().toLowerCase();
+  if (s && s.includes("@") && !s.endsWith("@phone.svv")) return s;
+  return `guest_${Date.now()}_${crypto.randomUUID().slice(0, 8)}@guest.svv`;
+}
+
+async function resolveOrderUserId(
+  service: ReturnType<typeof createClient>,
+  currentUserId: string | null,
+  customerEmailRaw: string,
+) {
+  if (currentUserId) return currentUserId;
+
+  const guestEmail = normalizeGuestEmail(customerEmailRaw);
+
+  const findUserIdByEmail = async (email: string) => {
+    let page = 1;
+    const perPage = 200;
+
+    while (true) {
+      const { data: listed, error: listErr } = await service.auth.admin.listUsers({ page, perPage });
+      if (listErr) {
+        throw new Error(`Guest user lookup failed: ${listErr.message}`);
+      }
+
+      const users = listed?.users ?? [];
+      const found = users.find((u) => String(u.email ?? "").toLowerCase() === email);
+      if (found?.id) return found.id;
+
+      if (users.length < perPage) break;
+      page += 1;
+    }
+
+    return null;
+  };
+
+  const existingId = await findUserIdByEmail(guestEmail);
+  if (existingId) return existingId;
+
+  const { data, error } = await service.auth.admin.createUser({
+    email: guestEmail,
+    password: `${crypto.randomUUID()}${crypto.randomUUID()}`,
+    email_confirm: true,
+    user_metadata: {
+      guest_checkout: true,
+    },
+  });
+
+  if (error || !data?.user?.id) {
+    const existingAfterCreateAttempt = await findUserIdByEmail(guestEmail);
+    if (existingAfterCreateAttempt) return existingAfterCreateAttempt;
+    throw new Error(`Guest user provisioning failed: ${error?.message ?? "unknown error"}`);
+  }
+
+  return data.user.id;
+}
+
 async function hmacSHA256Hex(secret: string, msg: string) {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
@@ -41,13 +98,16 @@ Deno.serve(async (req) => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 
     const authHeader = req.headers.get("Authorization") || "";
+    let userId: string | null = null;
 
-    const userClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: authHeader } },
-    });
+    if (authHeader) {
+      const userClient = createClient(supabaseUrl, anonKey, {
+        global: { headers: { Authorization: authHeader } },
+      });
 
-    const { data: userData, error: userErr } = await userClient.auth.getUser();
-    if (userErr || !userData?.user) return json({ error: "Not authenticated" }, 401);
+      const { data: userData } = await userClient.auth.getUser();
+      userId = userData?.user?.id ?? null;
+    }
 
     const body = await req.json();
     const mode = body?.mode;
@@ -99,11 +159,13 @@ Deno.serve(async (req) => {
       }
 
       const service = createClient(supabaseUrl, serviceKey);
+      const customerEmail = String(body?.customer_email ?? "");
+      const orderUserId = await resolveOrderUserId(service, userId, customerEmail);
 
       const { data, error } = await service.rpc("place_order_service", {
-        p_user_id: userData.user.id,
+        p_user_id: orderUserId,
         p_customer_name: String(body?.customer_name ?? ""),
-        p_customer_email: String(body?.customer_email ?? ""),
+        p_customer_email: customerEmail,
         p_customer_phone: String(body?.customer_phone ?? ""),
         p_shipping_address: body?.shipping_address ?? {},
         p_payment_id: razorpay_payment_id,
@@ -117,9 +179,31 @@ Deno.serve(async (req) => {
       return json({ id: row?.id, order_code: row?.order_code });
     }
 
+    if (mode === "cod") {
+      const service = createClient(supabaseUrl, serviceKey);
+      const customerEmail = String(body?.customer_email ?? "");
+      const orderUserId = await resolveOrderUserId(service, userId, customerEmail);
+
+      const { data, error } = await service.rpc("place_order_service", {
+        p_user_id: orderUserId,
+        p_customer_name: String(body?.customer_name ?? ""),
+        p_customer_email: customerEmail,
+        p_customer_phone: String(body?.customer_phone ?? ""),
+        p_shipping_address: body?.shipping_address ?? {},
+        p_payment_id: String(body?.payment_id ?? "COD"),
+        p_payment_order_id: null,
+        p_items: body?.items,
+      });
+
+      if (error) return json({ error: error.message }, 400);
+
+      const row = Array.isArray(data) ? data[0] : data;
+      return json({ id: row?.id, order_code: row?.order_code });
+    }
+
     return json({ error: "Invalid mode" }, 400);
   } catch (e) {
-    console.error(e);
-    return json({ error: "Server error" }, 500);
+    const msg = e instanceof Error ? e.message : String(e ?? "Server error");
+    return json({ error: msg }, 500);
   }
 });

@@ -28,8 +28,6 @@ Deno.serve(async (req) => {
     // MSG91 wants number without + e.g. 919876543210
     const mobileNumber = phone.replace("+", "")
 
-    console.log(`Sending OTP to ${mobileNumber}`)
-
     const response = await fetch("https://control.msg91.com/api/v5/otp", {
       method: "POST",
       headers: {
@@ -44,7 +42,6 @@ Deno.serve(async (req) => {
     })
 
     const result = await response.json()
-    console.log("MSG91 response:", JSON.stringify(result))
 
     if (!response.ok || result.type === "error") {
       throw new Error(`MSG91 error: ${JSON.stringify(result)}`)
@@ -56,9 +53,9 @@ Deno.serve(async (req) => {
     })
 
   } catch (err) {
-    console.error("SMS Hook error:", err)
+    const msg = err instanceof Error ? err.message : String(err)
     return new Response(
-      JSON.stringify({ error: String(err) }),
+      JSON.stringify({ error: msg }),
       {
         status: 500,
         headers: { "Content-Type": "application/json" },

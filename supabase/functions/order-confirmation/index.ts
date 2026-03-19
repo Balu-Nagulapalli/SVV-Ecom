@@ -249,7 +249,6 @@ Deno.serve(async (req: Request) => {
 
     return json({ ok: true, event: effectiveEvent, sent_to: customerEmail || null })
   } catch (err) {
-    console.error(err)
     return json({ error: String((err as any)?.message ?? "Server error") }, 500)
   }
 })

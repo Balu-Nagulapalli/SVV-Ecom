@@ -131,7 +131,6 @@ export default function AdminReports() {
         pendingRevenue,
       })
     } catch (e: any) {
-      console.error(e)
       setOrders([])
       setStats(null)
       setErrorMsg(e?.message ?? "Failed to load reports")

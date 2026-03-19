@@ -51,7 +51,6 @@ export default function Profile() {
 
         await hydrateProfile(currentUser)
       } catch (error) {
-        console.error("Error loading profile:", error)
         toast.error("Failed to load profile")
       } finally {
         setLoading(false)

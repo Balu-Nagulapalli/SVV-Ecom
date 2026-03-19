@@ -354,29 +354,6 @@ export default function Auth() {
 
               {!askEmailLater && (
                 <>
-                  <div className="mb-4 rounded-[26px] bg-slate-100/90 p-1.5">
-                    <div className="flex gap-1.5">
-                      <button
-                        onClick={() => {
-                          setMainMode("login");
-                          resetMessages();
-                        }}
-                        className={toggleClassName(mainMode === "login")}
-                      >
-                        Login
-                      </button>
-                      <button
-                        onClick={() => {
-                          setMainMode("register");
-                          resetMessages();
-                        }}
-                        className={toggleClassName(mainMode === "register")}
-                      >
-                        Register
-                      </button>
-                    </div>
-                  </div>
-
                   <div className="mb-8 rounded-[26px] border border-slate-200 bg-white p-1.5 shadow-sm">
                     <div className="flex gap-1.5">
                       <button
@@ -570,6 +547,20 @@ export default function Auth() {
                       ? "Login"
                       : "Register"}
                   </button>
+
+                  <p className="text-center text-sm text-slate-500">
+                    {mainMode === "login" ? "Don't have an account? " : "Already have an account? "}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMainMode(mainMode === "login" ? "register" : "login");
+                        resetMessages();
+                      }}
+                      className="font-semibold text-primary transition hover:text-primary/80"
+                    >
+                      {mainMode === "login" ? "Sign up" : "Login"}
+                    </button>
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-5 rounded-[28px] border border-slate-200/80 bg-slate-50/60 p-4 sm:p-5">

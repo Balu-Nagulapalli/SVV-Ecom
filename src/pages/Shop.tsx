@@ -29,7 +29,6 @@ export default function Shop() {
     const { data, error } = await query
 
     if (error) {
-      console.error("Error fetching products:", error)
       setProducts([])
     } else {
       setProducts(data ?? [])

@@ -68,7 +68,6 @@ export default function ProductDetails() {
         setSelectedImage(firstImg)
         setSelectedSize("")
       } catch (e: any) {
-        console.error(e)
         toast.error(e?.message ?? "Failed to load product")
         setProduct(null)
       } finally {

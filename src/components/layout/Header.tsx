@@ -10,6 +10,7 @@ import { isAdminEmail } from "@/lib/auth"
 const navLinks = [
   { to: "/", label: "Home" },
   { to: "/products", label: "Products" },
+  { to: "/track-order", label: "Track Order" },
   { to: "/gallery", label: "Gallery" },
   { to: "/contact", label: "Contact" },
   { to: "/about", label: "About Us" },

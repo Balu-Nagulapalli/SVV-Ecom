@@ -62,7 +62,6 @@ export default function MyOrders() {
       .order("created_at", { ascending: false })
 
     if (error) {
-      console.error(error)
       toast.error("Failed to load orders")
       setOrders([])
       setLoading(false)

@@ -156,7 +156,6 @@ export default function AdminOrders() {
 
       const { data, error } = await qy
       if (error) {
-        console.error("AdminOrders load error:", error)
         setOrders([])
         setHasNext(false)
         setErrorMsg(error.message)
@@ -167,7 +166,6 @@ export default function AdminOrders() {
       setHasNext(rows.length > PAGE_SIZE)
       setOrders(rows.slice(0, PAGE_SIZE))
     } catch (e: any) {
-      console.error("AdminOrders crashed:", e)
       setOrders([])
       setHasNext(false)
       setErrorMsg(e?.message ?? "Failed to load")
@@ -198,7 +196,7 @@ export default function AdminOrders() {
         deliveredOrders: deliveredRows?.length ?? 0,
       })
     } catch (err: any) {
-      console.warn("Stats load failed:", err)
+      void err
     }
   }
 
@@ -232,7 +230,6 @@ export default function AdminOrders() {
     const hookSecret = import.meta.env.VITE_ORDER_HOOK_SECRET
 
     if (!supabaseUrl || !anonKey || !hookSecret) {
-      console.warn("Missing env vars for status email")
       return
     }
 
@@ -256,7 +253,7 @@ export default function AdminOrders() {
     )
 
     const out = await res.json().catch(() => ({}))
-    console.log("Email response:", out)
+    void out
   }
   
 const setStatus = async (orderId: string, status: string) => {

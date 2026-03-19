@@ -354,7 +354,6 @@ export default function AdminProducts() {
       resetForm()
       load(1, "")
     } catch (e: any) {
-      console.error(e)
       toast.error(e?.message ?? "Save failed")
     } finally {
       setSaving(false)

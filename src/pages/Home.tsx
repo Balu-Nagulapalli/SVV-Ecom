@@ -79,8 +79,7 @@ export default function Home() {
       )
 
       if (!res.ok) {
-        const text = await res.text()
-        console.error("REST categories error:", res.status, text)
+        await res.text()
         toast.error(`Failed to load categories (${res.status})`)
         setCategories([])
         return
@@ -89,7 +88,6 @@ export default function Home() {
       const data = (await res.json()) as DbCategory[]
       setCategories(data ?? [])
     } catch (err: any) {
-      console.error("Categories fetch crashed:", err)
       toast.error(err?.message ?? "Network error while loading categories")
       setCategories([])
     } finally {

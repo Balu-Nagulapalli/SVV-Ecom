@@ -100,7 +100,6 @@ export default function AdminCategories() {
       resetForm()
       load()
     } catch (e: any) {
-      console.error(e)
       toast.error(e?.message ?? "Save failed")
     } finally {
       setSaving(false)
