@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState, type WheelEvent } from "react"
 import { supabase } from "@/lib/supabase"
 import { normalizeProductImageInput, resolveProductImageUrl } from "@/lib/storage"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -198,6 +198,10 @@ export default function AdminProducts() {
   const [extraFiles, setExtraFiles] = useState<File[]>([])
   const [mainPreview, setMainPreview] = useState<string>("")
   const [extraPreviews, setExtraPreviews] = useState<string[]>([])
+
+  const preventNumberScrollChange = (e: WheelEvent<HTMLInputElement>) => {
+    e.currentTarget.blur()
+  }
 
   const handlePickMain = (f: File | null) => {
     setMainFile(f)
@@ -489,6 +493,7 @@ export default function AdminProducts() {
                   type="number"
                   className="w-full border p-2 rounded mt-1"
                   value={form.price}
+                  onWheel={preventNumberScrollChange}
                   onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
                 />
               </div>
@@ -499,6 +504,7 @@ export default function AdminProducts() {
                   type="number"
                   className="w-full border p-2 rounded mt-1"
                   value={form.mrp}
+                  onWheel={preventNumberScrollChange}
                   onChange={(e) => setForm((f) => ({ ...f, mrp: e.target.value }))}
                 />
                 <div className="text-xs text-muted-foreground mt-1">Optional. Must be ≥ Price.</div>
@@ -510,6 +516,7 @@ export default function AdminProducts() {
                   type="number"
                   className="w-full border p-2 rounded mt-1"
                   value={form.stock}
+                  onWheel={preventNumberScrollChange}
                   onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))}
                 />
               </div>
