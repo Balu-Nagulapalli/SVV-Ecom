@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, ReactNode } from "react"
 import { toast } from "sonner"
 import { supabase } from "@/lib/supabase"
+import { resolveProductImageUrl } from "@/lib/storage"
 
 export interface Product {
   id: string
@@ -135,7 +136,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
             id: p.id,
             name: p.name,
             price: Number(p.price),
-            image_url: p.image_url ?? "",
+            image_url: resolveProductImageUrl(p.image_url),
             category: p.category ?? "",
             description: p.description ?? "",
             stock: p.stock ?? 0,
@@ -176,6 +177,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         ...prev,
         {
           ...product,
+          image_url: resolveProductImageUrl(product.image_url),
           quantity: 1,
           selected_size: selectedSize,
           cart_key: key,

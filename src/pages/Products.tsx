@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useLocation, Link } from "react-router-dom"
 import { useCart } from "@/contexts/CartContext"
 import { Button } from "@/components/ui/button"
+import { resolveProductImageUrl } from "@/lib/storage"
 import { toast } from "sonner"
 
 type ProductRow = {
@@ -15,6 +16,7 @@ type ProductRow = {
   description: string | null
   stock: number | null
   sizes: string[] | null
+  updated_at?: string
 }
 
 function useQuery() {
@@ -26,6 +28,10 @@ function calcDiscountPct(mrp: number, price: number) {
   if (!Number.isFinite(mrp) || !Number.isFinite(price) || mrp <= 0) return null
   if (mrp <= price) return null
   return Math.round(((mrp - price) / mrp) * 100)
+}
+
+function isBangleCategory(category?: string | null) {
+  return String(category ?? "").toLowerCase().includes("bangle")
 }
 
 export default function Products() {
@@ -120,7 +126,7 @@ export default function Products() {
     const stock = product.stock ?? 0
     if (stock <= 0) return
 
-    const hasSizes = Array.isArray(product.sizes) && product.sizes.length > 0
+    const hasSizes = isBangleCategory(product.category) && Array.isArray(product.sizes) && product.sizes.length > 0
     const chosenSize = (selectedSizesRef.current[product.id] ?? "").trim()
 
     if (hasSizes && !chosenSize) {
@@ -133,7 +139,7 @@ export default function Products() {
         id: product.id,
         name: product.name,
         price: Number(product.price),
-        image_url: product.image_url ?? "",
+        image_url: resolveProductImageUrl(product.image_url, product.updated_at),
         category: product.category ?? "",
         description: product.description ?? "",
         stock: product.stock ?? 0,
@@ -247,7 +253,7 @@ export default function Products() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-4">
           {displayedProducts.map((product) => {
             const stock = product.stock ?? 0
-            const hasSizes = Array.isArray(product.sizes) && product.sizes.length > 0
+            const hasSizes = isBangleCategory(product.category) && Array.isArray(product.sizes) && product.sizes.length > 0
 
             const mrp = product.mrp == null ? null : Number(product.mrp)
             const price = Number(product.price)
@@ -260,7 +266,7 @@ export default function Products() {
               >
                 <Link to={`/product/${product.id}`}>
                   <img
-                    src={product.image_url ?? "https://via.placeholder.com/600x400?text=SVVF"}
+                    src={resolveProductImageUrl(product.image_url, product.updated_at) || "https://via.placeholder.com/600x400?text=SVVF"}
                     alt={product.name}
                     className="h-48 w-full object-cover transition-opacity hover:opacity-95"
                   />

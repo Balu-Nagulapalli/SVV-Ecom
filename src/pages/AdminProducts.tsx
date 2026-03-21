@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { supabase } from "@/lib/supabase"
+import { normalizeProductImageInput, resolveProductImageUrl } from "@/lib/storage"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
@@ -271,7 +272,7 @@ export default function AdminProducts() {
       if (sizesArr.length === 0 && isBangleCategory(form.category)) {
         sizesArr = DEFAULT_BANGLE_SIZES
       }
-      const sizes = sizesArr.length ? unique(sizesArr) : null
+      const sizes = sizesArr.length ? unique(sizesArr) : []
 
       const mrpVal = form.mrp.trim() ? Number(form.mrp) : null
 
@@ -327,10 +328,18 @@ export default function AdminProducts() {
       }
 
       // 3) Also allow manual URLs (optional)
-      const manualMain = form.image_url.trim()
+      const manualMain = normalizeProductImageInput(form.image_url)
       const manualExtras = splitCsv(form.images)
+        .map((value) => normalizeProductImageInput(value))
+        .filter(Boolean)
 
-      const finalMain = mainUrl ?? (manualMain ? manualMain : editing?.image_url ?? null)
+      // If no explicit main image exists, promote first uploaded extra as the main image.
+      let promotedMainFromExtras: string | null = null
+      if (!mainUrl && !manualMain && !editing?.image_url && extraUrls.length > 0) {
+        promotedMainFromExtras = extraUrls[0]
+      }
+
+      const finalMain = mainUrl ?? promotedMainFromExtras ?? (manualMain ? manualMain : editing?.image_url ?? null)
 
       const existingExtras = editing?.images ?? []
       const mergedExtras = unique([...existingExtras, ...manualExtras, ...extraUrls])
@@ -515,7 +524,7 @@ export default function AdminProducts() {
                 {mainPreview || form.image_url ? (
                   <div className="mt-2 flex items-center gap-3">
                     <img
-                      src={mainPreview || form.image_url}
+                      src={mainPreview || resolveProductImageUrl(form.image_url)}
                       alt="main preview"
                       className="h-20 w-20 object-cover rounded border"
                     />
@@ -671,7 +680,12 @@ export default function AdminProducts() {
 
                 {p.image_url ? (
                   <div className="text-sm">
-                    <a className="underline" href={p.image_url} target="_blank" rel="noreferrer">
+                    <a
+                      className="underline"
+                      href={resolveProductImageUrl(p.image_url, p.updated_at)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
                       View Main Image
                     </a>
                   </div>

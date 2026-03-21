@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom"
 import { supabase } from "@/lib/supabase"
 import { Button } from "@/components/ui/button"
 import { useCart } from "@/contexts/CartContext"
+import { resolveProductImageUrl } from "@/lib/storage"
 import { toast } from "sonner"
 
 type ProductRow = {
@@ -16,12 +17,17 @@ type ProductRow = {
   description: string | null
   stock: number | null
   sizes: string[] | null
+  updated_at?: string
 }
 
 function calcDiscountPct(mrp: number, price: number) {
   if (!Number.isFinite(mrp) || !Number.isFinite(price) || mrp <= 0) return null
   if (mrp <= price) return null
   return Math.round(((mrp - price) / mrp) * 100)
+}
+
+function isBangleCategory(category?: string | null) {
+  return String(category ?? "").toLowerCase().includes("bangle")
 }
 
 export default function ProductDetails() {
@@ -37,9 +43,13 @@ export default function ProductDetails() {
   const images = useMemo(() => {
     if (!product) return []
     const list: string[] = []
-    if (product.image_url) list.push(product.image_url)
+    const main = resolveProductImageUrl(product.image_url, product.updated_at)
+    if (main) list.push(main)
     if (Array.isArray(product.images)) {
-      for (const x of product.images) if (x && !list.includes(x)) list.push(x)
+      for (const x of product.images) {
+        const next = resolveProductImageUrl(x, product.updated_at)
+        if (next && !list.includes(next)) list.push(next)
+      }
     }
     return list
   }, [product])
@@ -52,7 +62,7 @@ export default function ProductDetails() {
       try {
         const { data, error } = await supabase
           .from("products")
-          .select("id,name,price,mrp,image_url,images,category,description,stock,sizes")
+          .select("id,name,price,mrp,image_url,images,category,description,stock,sizes,updated_at")
           .eq("id", id)
           .single()
 
@@ -84,7 +94,7 @@ export default function ProductDetails() {
     const stock = product.stock ?? 0
     if (stock <= 0) return
 
-    const hasSizes = Array.isArray(product.sizes) && product.sizes.length > 0
+    const hasSizes = isBangleCategory(product.category) && Array.isArray(product.sizes) && product.sizes.length > 0
     const chosen = selectedSize.trim()
 
     if (hasSizes && !chosen) {
@@ -97,7 +107,7 @@ export default function ProductDetails() {
         id: product.id,
         name: product.name,
         price: Number(product.price),
-        image_url: product.image_url ?? "",
+        image_url: resolveProductImageUrl(product.image_url, product.updated_at),
         category: product.category ?? "",
         description: product.description ?? "",
         stock: product.stock ?? 0,
@@ -126,7 +136,7 @@ export default function ProductDetails() {
   }
 
   const stock = product.stock ?? 0
-  const hasSizes = Array.isArray(product.sizes) && product.sizes.length > 0
+  const hasSizes = isBangleCategory(product.category) && Array.isArray(product.sizes) && product.sizes.length > 0
 
   const price = Number(product.price)
   const mrp = product.mrp == null ? null : Number(product.mrp)

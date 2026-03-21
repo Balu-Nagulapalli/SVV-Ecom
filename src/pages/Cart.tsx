@@ -3,6 +3,7 @@ import { Trash2, Plus, Minus, ShoppingBag, ArrowLeft, CreditCard } from "lucide-
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useCart, CartItem } from "@/contexts/CartContext"
+import { resolveProductImageUrl } from "@/lib/storage"
 
 export default function Cart() {
   const { items, removeFromCart, updateQuantity, clearCart, totalPrice } = useCart()
@@ -57,7 +58,11 @@ export default function Cart() {
             {items.map((item: CartItem) => (
               <Card key={item.cart_key}>
                 <CardContent className="p-4 flex gap-4">
-                  <img src={item.image_url} alt={item.name} className="w-24 h-24 object-cover rounded" />
+                  <img
+                    src={resolveProductImageUrl(item.image_url) || "https://via.placeholder.com/300x300?text=SVVF"}
+                    alt={item.name}
+                    className="w-24 h-24 object-cover rounded"
+                  />
 
                   <div className="flex-1">
                     <h3 className="font-semibold">{item.name}</h3>
