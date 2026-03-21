@@ -312,8 +312,16 @@ export default function AdminProducts() {
           updated_at: new Date().toISOString(),
         }
 
-        const { error: updErr } = await supabase.from("products").update(payload).eq("id", editing.id)
+        const { data: updatedRow, error: updErr } = await supabase
+          .from("products")
+          .update(payload)
+          .eq("id", editing.id)
+          .select("id")
+          .maybeSingle()
         if (updErr) throw updErr
+        if (!updatedRow?.id) {
+          throw new Error("Update blocked or product not found. Check product update permissions (RLS).")
+        }
       }
 
       if (!productId) throw new Error("Missing product id")
@@ -346,22 +354,27 @@ export default function AdminProducts() {
         .filter((x) => x && x !== finalMain)
 
       // 4) Update row with URLs
-      const { error: urlErr } = await supabase
+      const { data: imageUpdatedRow, error: urlErr } = await supabase
         .from("products")
         .update({
           image_url: finalMain,
-          images: mergedExtras.length ? mergedExtras : null,
+          images: mergedExtras,
           updated_at: new Date().toISOString(),
         })
         .eq("id", productId)
+        .select("id")
+        .maybeSingle()
 
       if (urlErr) throw urlErr
+      if (!imageUpdatedRow?.id) {
+        throw new Error("Image update blocked or product not found. Check product update permissions (RLS).")
+      }
 
       toast.success(editing ? "Product updated ✅" : "Product created ✅")
 
       setEditing(null)
       resetForm()
-      load(1, "")
+      load(page, query)
     } catch (e: any) {
       toast.error(e?.message ?? "Save failed")
     } finally {
