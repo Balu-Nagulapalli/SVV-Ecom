@@ -9,6 +9,39 @@ export default function AuthCallback() {
   useEffect(() => {
     const handleSession = async () => {
       const { data } = await supabase.auth.getSession()
+      const user = data.session?.user
+
+      if (!user) {
+        navigate("/auth", { replace: true })
+        return
+      }
+
+      if (user.app_metadata?.provider === "google") {
+        const fullName =
+          typeof user.user_metadata?.full_name === "string"
+            ? user.user_metadata.full_name
+            : typeof user.user_metadata?.name === "string"
+              ? user.user_metadata.name
+              : null
+
+        const avatarUrl =
+          typeof user.user_metadata?.avatar_url === "string"
+            ? user.user_metadata.avatar_url
+            : typeof user.user_metadata?.picture === "string"
+              ? user.user_metadata.picture
+              : null
+
+        await supabase.from("profiles").upsert(
+          {
+            id: user.id,
+            email: user.email ?? null,
+            full_name: fullName,
+            avatar_url: avatarUrl,
+            auth_method: "google",
+          },
+          { onConflict: "id" }
+        )
+      }
 
       if (data.session) {
         setTimeout(() => {

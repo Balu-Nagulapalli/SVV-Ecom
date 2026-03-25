@@ -174,11 +174,6 @@ export default function Profile() {
               </div>
             </div>
 
-            {/* User ID (for reference) */}
-            <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
-              <label className="font-semibold text-xs text-gray-700 block mb-1.5">User ID</label>
-              <p className="text-xs text-gray-600 break-all font-mono">{user.id}</p>
-            </div>
           </CardContent>
         </Card>
 

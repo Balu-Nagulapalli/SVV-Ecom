@@ -58,6 +58,25 @@ export default function Auth() {
     setMessage("");
   };
 
+  const currentProjectRef = (import.meta.env.VITE_SUPABASE_URL as string | undefined)
+    ?.replace(/^https:\/\//, "")
+    ?.split(".")?.[0];
+  const currentRedirect = `${window.location.origin}/auth/callback`;
+
+  const mapGoogleAuthError = (err: any) => {
+    const text = String(err?.message ?? err?.msg ?? err ?? "").toLowerCase();
+
+    if (text.includes("unsupported provider") || text.includes("provider is not enabled")) {
+      return `Google sign-in is not enabled in Supabase project ${currentProjectRef || "unknown"}. Enable Google provider in that project and add callback URL: ${currentRedirect}`;
+    }
+
+    if (text.includes("invalid redirect") || text.includes("redirect_to")) {
+      return `Google sign-in redirect URL is not configured correctly. Add this callback URL in Supabase Auth settings: ${currentRedirect}`;
+    }
+
+    return err?.message || "Google sign-in failed";
+  };
+
   const handlePhoneRegister = async () => {
     setLoading(true);
     resetMessages();
@@ -215,6 +234,32 @@ export default function Auth() {
     } catch (err: any) {
       setError(err.message || "Invalid email or password");
     } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setLoading(true);
+    resetMessages();
+
+    try {
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          skipBrowserRedirect: true,
+          redirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+
+      if (error) throw error;
+
+      if (!data?.url) {
+        throw new Error("Google sign-in URL was not generated. Check Supabase Google provider settings.");
+      }
+
+      window.location.assign(data.url);
+    } catch (err: any) {
+      setError(mapGoogleAuthError(err));
       setLoading(false);
     }
   };
@@ -546,6 +591,43 @@ export default function Auth() {
                       : mainMode === "login"
                       ? "Login"
                       : "Register"}
+                  </button>
+
+                  <div className="relative py-1">
+                    <div className="absolute inset-x-0 top-1/2 h-px bg-slate-200" />
+                    <span className="relative mx-auto block w-fit rounded-full bg-white px-3 text-xs font-medium uppercase tracking-[0.18em] text-slate-400">
+                      Or continue with
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleGoogleSignIn}
+                    disabled={loading}
+                    className="group relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-sm font-semibold text-slate-800 shadow-[0_14px_30px_-20px_rgba(15,23,42,0.45)] transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_18px_34px_-18px_rgba(15,23,42,0.35)] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <span className="absolute inset-0 bg-[linear-gradient(120deg,rgba(255,255,255,0)_0%,rgba(255,255,255,0.72)_48%,rgba(255,255,255,0)_100%)] opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+                    <span className="relative flex items-center justify-center gap-3">
+                      <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          d="M21.35 12.24c0-.78-.07-1.53-.2-2.24H12v4.24h5.23a4.46 4.46 0 0 1-1.94 2.93v2.43h3.13c1.83-1.69 2.93-4.18 2.93-7.36Z"
+                          fill="#4285F4"
+                        />
+                        <path
+                          d="M12 21.72c2.62 0 4.82-.87 6.42-2.35l-3.13-2.43c-.87.58-1.99.92-3.29.92-2.53 0-4.67-1.71-5.43-4.01H3.34v2.51A9.7 9.7 0 0 0 12 21.72Z"
+                          fill="#34A853"
+                        />
+                        <path
+                          d="M6.57 13.85A5.83 5.83 0 0 1 6.26 12c0-.64.11-1.26.31-1.85V7.64H3.34A9.72 9.72 0 0 0 2.28 12c0 1.57.38 3.05 1.06 4.36l3.23-2.51Z"
+                          fill="#FBBC05"
+                        />
+                        <path
+                          d="M12 6.14c1.43 0 2.72.49 3.73 1.46l2.8-2.8C16.82 3.2 14.62 2.28 12 2.28a9.7 9.7 0 0 0-8.66 5.36l3.23 2.51C7.33 7.85 9.47 6.14 12 6.14Z"
+                          fill="#EA4335"
+                        />
+                      </svg>
+                      <span>Continue with Google</span>
+                    </span>
                   </button>
 
                   <p className="text-center text-sm text-slate-500">
