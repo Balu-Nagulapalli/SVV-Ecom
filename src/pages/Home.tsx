@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { toast } from "sonner"
+import { useLanguage } from "@/contexts/LanguageContext"
 import heroImage from "@/assets/hero-store.jpg"
 
 type DbCategory = {
@@ -32,29 +33,29 @@ const fallbackIconByName: Record<string, string> = {
 const features = [
   {
     icon: ShoppingBag,
-    title: "Wide Selection",
-    description:
-      "Fancy items, Stationery, Electrical, Plumbing and Footwear in one place",
+    titleKey: "home.wide_selection",
+    descKey: "home.wide_desc",
   },
   {
     icon: Shield,
-    title: "Quality Products",
-    description: "We provide good quality products at affordable prices",
+    titleKey: "home.quality",
+    descKey: "home.quality_desc",
   },
   {
     icon: Truck,
-    title: "Home Delivery",
-    description: "Delivery available for bulk and local orders",
+    titleKey: "home.delivery",
+    descKey: "home.delivery_desc",
   },
   {
     icon: Phone,
-    title: "Easy Contact",
-    description: "Order easily through WhatsApp or phone call",
+    titleKey: "home.support",
+    descKey: "home.support_desc",
   },
 ]
 
 export default function Home() {
   const navigate = useNavigate()
+  const { t } = useLanguage()
 
   const [categories, setCategories] = useState<DbCategory[]>([])
   const [loadingCats, setLoadingCats] = useState(true)
@@ -113,26 +114,26 @@ export default function Home() {
   return (
     <div>
       {/* Hero Section */}
-      <section className="relative min-h-[500px] md:min-h-[600px] flex items-center">
+      <section className="relative min-h-[480px] md:min-h-[560px] flex items-center overflow-hidden">
         <div className="absolute inset-0 z-0">
           <img src={heroImage} alt="Store" className="w-full h-full object-cover" />
           <div className="absolute inset-0 hero-gradient opacity-85" />
         </div>
 
-        <div className="container-custom relative z-10">
+        <div className="container-custom relative z-10 px-4 md:px-0 py-10 md:py-0">
           <div className="max-w-3xl mx-auto text-center text-primary-foreground">
-            <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold mb-6">
-              Sri Veera Venkateswara Fancy and General Stores
+            <h1 className="text-3xl md:text-4xl lg:text-5xl font-extrabold mb-5 md:mb-6 leading-tight tracking-tight drop-shadow-lg">
+              {t("home.welcome")}
             </h1>
 
-            <p className="text-lg md:text-xl mb-8">
-              Your One-Stop Shop for Fancy Items, Stationery, Electrical, Plumbing & Footwear
+            <p className="text-lg md:text-xl mb-8 md:mb-10 font-semibold leading-relaxed drop-shadow-md">
+              {t("home.subtitle")}
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <div className="flex flex-col sm:flex-row gap-3 md:gap-5 justify-center">
               <Link to="/products">
-                <Button size="lg" variant="secondary" className="gap-2">
-                  View Products <ArrowRight className="h-4 w-4" />
+                <Button size="lg" variant="secondary" className="gap-2 px-6 md:px-8 py-2.5 md:py-3 text-base md:text-lg font-bold shadow-lg hover:shadow-xl transition-all duration-200 hover:scale-105">
+                  {t("home.view_all")} <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
 
@@ -142,23 +143,23 @@ export default function Home() {
                 target="_blank"
                 rel="noreferrer"
               >
-                <Button size="lg" variant="outline">
-                  Order on WhatsApp
+                <Button size="lg" variant="outline" className="gap-2 px-6 md:px-8 py-2.5 md:py-3 text-base md:text-lg font-bold shadow-lg hover:shadow-xl transition-all duration-200 hover:scale-105">
+                  {t("home.whatsapp_order")}
                 </Button>
               </a>
             </div>
 
             {/* ✅ Search bar (UI simple, not changing layout much) */}
-            <form onSubmit={onSearch} className="mt-8">
-              <div className="mx-auto flex max-w-xl gap-2">
+            <form onSubmit={onSearch} className="mt-8 md:mt-10">
+              <div className="mx-auto flex max-w-2xl gap-2.5 px-4 md:px-0">
                 <Input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search products (e.g., Fancy Bangles, bulbs, shoes...)"
-                  className="bg-background text-foreground"
+                  placeholder={t("products.search")}
+                  className="bg-background text-foreground text-sm md:text-base py-2.5 md:py-3 rounded-lg shadow-lg"
                 />
-                <Button type="submit" variant="secondary">
-                  Search
+                <Button type="submit" variant="secondary" className="px-5 md:px-6 py-2.5 md:py-3 font-bold shadow-lg hover:shadow-xl transition-all">
+                  {t("common.search")}
                 </Button>
               </div>
             </form>
@@ -167,7 +168,7 @@ export default function Home() {
       </section>
 
       {/* Categories Section */}
-      <section className="section-padding bg-background relative overflow-hidden">
+      <section className="py-10 md:py-16 bg-background relative overflow-hidden">
         {/* Professional background decoration with product icons */}
         <div className="absolute inset-0 opacity-5 pointer-events-none">
           <div className="absolute top-10 left-10 text-6xl">💍</div>
@@ -180,31 +181,31 @@ export default function Home() {
           <div className="absolute top-2/3 right-1/4 text-4xl">⚡</div>
         </div>
         
-        <div className="container-custom relative z-10">
-          <div className="text-center mb-12">
-            <h2 className="text-2xl md:text-3xl font-bold mb-4">
-              Our Product Categories
+        <div className="container-custom relative z-10 px-4 md:px-0">
+          <div className="text-center mb-12 md:mb-14">
+            <h2 className="text-2xl md:text-3xl lg:text-4xl font-bold mb-4 tracking-tight">
+              {t("home.featured")}
             </h2>
-            <p className="text-muted-foreground">
-              We provide all daily use items in one store
+            <p className="text-muted-foreground text-base md:text-lg font-medium max-w-2xl mx-auto">
+              {t("home.daily_items")}
             </p>
           </div>
 
           {loadingCats ? (
             <div className="p-6 text-center text-muted-foreground">
-              Loading categories...
+              {t("common.loading")}
             </div>
           ) : !categoryCards.length ? (
             <div className="p-6 text-center text-muted-foreground">
-              No categories found.
+              {t("home.no_products")}
               <div className="mt-4">
                 <Button variant="outline" onClick={fetchCategories}>
-                  Retry
+                  {t("home.retry")}
                 </Button>
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-5">
               {categoryCards.map((category) => {
                 const slugOrName = category.slug?.trim() || category.name
                 const fallbackIcon = fallbackIconByName[category.name] ?? "🛍️"
@@ -213,24 +214,25 @@ export default function Home() {
                   <Link
                     key={category.id}
                     to={`/products?category=${encodeURIComponent(slugOrName)}`}
+                    className="transform transition-all duration-300 hover:scale-105"
                   >
-                    <Card className="h-full">
-                      <CardContent className="p-6 text-center">
+                    <Card className="h-full shadow-lg hover:shadow-xl transition-shadow duration-300 rounded-2xl overflow-hidden border-0">
+                      <CardContent className="p-5 md:p-6 text-center flex flex-col items-center justify-center min-h-[180px]">
                         {/* ✅ Bigger image */}
                         <div className="mb-3 flex justify-center">
                           {category.image_url ? (
                             <img
                               src={category.image_url}
                               alt={category.name}
-                              className="h-20 w-20 object-contain"
+                              className="h-20 w-20 md:h-24 md:w-24 object-contain drop-shadow-md"
                               loading="lazy"
                             />
                           ) : (
-                            <div className="text-4xl">{fallbackIcon}</div>
+                            <div className="text-5xl md:text-6xl drop-shadow-md">{fallbackIcon}</div>
                           )}
                         </div>
 
-                        <h3 className="font-semibold">{category.name}</h3>
+                        <h3 className="font-bold text-sm md:text-base text-foreground line-clamp-2">{category.name}</h3>
                       </CardContent>
                     </Card>
                   </Link>
@@ -242,7 +244,7 @@ export default function Home() {
       </section>
 
       {/* Features Section */}
-      <section className="section-padding bg-secondary relative overflow-hidden">
+      <section className="py-10 md:py-16 bg-secondary relative overflow-hidden">
         {/* Professional background grid pattern */}
         <div className="absolute inset-0 opacity-[0.03]">
           <div className="absolute inset-0" style={{
@@ -257,24 +259,26 @@ export default function Home() {
           <div className="absolute bottom-5 right-5 text-9xl">✨</div>
         </div>
         
-        <div className="container-custom relative z-10">
-          <div className="text-center mb-12">
-            <h2 className="text-2xl md:text-3xl font-bold mb-4">
-              Why Choose Our Store?
+        <div className="container-custom relative z-10 px-4 md:px-0">
+          <div className="text-center mb-12 md:mb-14">
+            <h2 className="text-2xl md:text-3xl lg:text-4xl font-bold mb-4 tracking-tight">
+              {t("home.why_choose")}
             </h2>
-            <p className="text-muted-foreground">
-              Best service and best products for customers
+            <p className="text-muted-foreground text-base md:text-lg font-medium max-w-2xl mx-auto">
+              {t("home.best_service")}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
             {features.map((feature) => (
-              <Card key={feature.title}>
-                <CardContent className="p-6 text-center">
-                  <feature.icon className="h-6 w-6 mx-auto mb-3 text-primary" />
-                  <h3 className="font-semibold mb-2">{feature.title}</h3>
-                  <p className="text-sm text-muted-foreground">
-                    {feature.description}
+              <Card key={feature.titleKey} className="shadow-lg hover:shadow-xl transition-all duration-300 rounded-2xl border-0 hover:scale-105 transform">
+                <CardContent className="p-6 md:p-7 text-center flex flex-col items-center">
+                  <div className="h-12 w-12 md:h-14 md:w-14 rounded-full bg-primary/10 flex items-center justify-center mb-4 shadow-md">
+                    <feature.icon className="h-6 w-6 md:h-7 md:w-7 text-primary" />
+                  </div>
+                  <h3 className="font-bold text-base md:text-lg mb-2 text-foreground">{t(feature.titleKey)}</h3>
+                  <p className="text-xs md:text-sm text-muted-foreground leading-relaxed">
+                    {t(feature.descKey)}
                   </p>
                 </CardContent>
               </Card>
@@ -283,8 +287,11 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Spacing */}
+      <div className="h-4 md:h-8" />
+
       {/* CTA Section */}
-      <section className="section-padding bg-background relative overflow-hidden">
+      <section className="py-10 md:py-16 bg-background relative overflow-hidden">
         {/* Professional diagonal stripes background */}
         <div className="absolute inset-0 opacity-[0.02]">
           <div className="absolute inset-0" style={{
@@ -304,25 +311,24 @@ export default function Home() {
           <div className="absolute bottom-0 right-0 text-7xl transform translate-x-1/3 translate-y-1/3">📦</div>
         </div>
         
-        <div className="container-custom relative z-10">
-          <Card className="border border-primary/10 shadow-lg">
+        <div className="container-custom relative z-10 px-4 md:px-0">
+          <Card className="border-0 shadow-2xl rounded-3xl overflow-hidden bg-gradient-to-br from-primary/5 via-background to-secondary/5">
             <CardContent className="p-8 md:p-12 text-center">
-              <h2 className="text-2xl md:text-3xl font-bold mb-4">
-                Visit Our Store Today!
+              <h2 className="text-2xl md:text-3xl lg:text-4xl font-extrabold mb-5 tracking-tight">
+                {t("home.visit_store")}
               </h2>
-              <p className="mb-6">
-                We welcome you to visit our store and explore a wide range of Fancy, Stationery,
-                Electrical, Plumbing and Footwear items.
+              <p className="mb-8 text-base md:text-lg text-muted-foreground font-medium leading-relaxed max-w-3xl mx-auto">
+                {t("home.visit_desc")}
               </p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center">
+              <div className="flex flex-col sm:flex-row gap-4 md:gap-5 justify-center">
                 <Link to="/gallery">
-                  <Button size="lg" variant="secondary">
-                    View Gallery
+                  <Button size="lg" variant="secondary" className="px-6 md:px-8 py-2.5 md:py-3 text-base md:text-lg font-bold shadow-lg hover:shadow-xl transition-all duration-200 hover:scale-105">
+                    {t("nav.gallery")}
                   </Button>
                 </Link>
                 <Link to="/contact">
-                  <Button size="lg" variant="outline">
-                    Contact Us
+                  <Button size="lg" variant="outline" className="px-6 md:px-8 py-2.5 md:py-3 text-base md:text-lg font-bold shadow-lg hover:shadow-xl transition-all duration-200 hover:scale-105">
+                    {t("nav.contact")}
                   </Button>
                 </Link>
               </div>

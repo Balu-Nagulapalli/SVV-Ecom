@@ -1,3 +1,4 @@
+import { useLanguage } from '@/contexts/LanguageContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { Users, Award, Heart, Target } from 'lucide-react';
 
@@ -25,6 +26,8 @@ const values = [
 ];
 
 export default function About() {
+  const { t } = useLanguage()
+  
   return (
     <div>
       {/* Hero Section */}

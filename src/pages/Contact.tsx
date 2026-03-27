@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { Phone, Mail, MapPin, Clock, Send, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +15,7 @@ interface ContactFormData {
 }
 
 export default function Contact() {
+  const { t } = useLanguage()
   const [formData, setFormData] = useState<ContactFormData>({
     name: "",
     email: "",

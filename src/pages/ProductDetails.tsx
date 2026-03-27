@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom"
 import { supabase } from "@/lib/supabase"
 import { Button } from "@/components/ui/button"
 import { useCart } from "@/contexts/CartContext"
+import { useLanguage } from "@/contexts/LanguageContext"
 import { resolveProductImageUrl } from "@/lib/storage"
 import { toast } from "sonner"
 
@@ -33,6 +34,7 @@ function isBangleCategory(category?: string | null) {
 export default function ProductDetails() {
   const { id } = useParams()
   const { addToCart } = useCart()
+  const { t } = useLanguage()
 
   const [loading, setLoading] = useState(true)
   const [product, setProduct] = useState<ProductRow | null>(null)

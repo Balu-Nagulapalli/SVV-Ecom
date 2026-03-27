@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { supabase } from "@/lib/supabase"
 import { useCart } from "@/contexts/CartContext"
+import { useLanguage } from "@/contexts/LanguageContext"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { toast } from "sonner"
@@ -75,6 +76,7 @@ async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit = {}
 
 export default function Checkout() {
   const { items, totalPrice, clearCart } = useCart()
+  const { t } = useLanguage()
   const navigate = useNavigate()
 
   const [name, setName] = useState("")

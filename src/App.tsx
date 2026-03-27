@@ -27,6 +27,7 @@ import AdminOrders from "@/pages/AdminOrders"
 import NotFound from "@/pages/NotFound"
 
 import { CartProvider } from "@/contexts/CartContext"
+import { LanguageProvider } from "@/contexts/LanguageContext"
 import { Layout } from "@/components/layout/Layout"
 
 import ProtectedRoute from "@/components/ProtectedRoute"
@@ -220,14 +221,16 @@ function AnimatedRoutes() {
 
 export default function App() {
   return (
-    <CartProvider>
-      <Router>
-        <RouteTopLoader />
-        <ScrollToTop />
-        <Layout>
-          <AnimatedRoutes />
-        </Layout>
-      </Router>
-    </CartProvider>
+    <LanguageProvider>
+      <CartProvider>
+        <Router>
+          <RouteTopLoader />
+          <ScrollToTop />
+          <Layout>
+            <AnimatedRoutes />
+          </Layout>
+        </Router>
+      </CartProvider>
+    </LanguageProvider>
   )
 }

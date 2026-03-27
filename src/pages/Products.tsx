@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useLocation, Link } from "react-router-dom"
 import { useCart } from "@/contexts/CartContext"
+import { useLanguage } from "@/contexts/LanguageContext"
 import { Button } from "@/components/ui/button"
 import { resolveProductImageUrl } from "@/lib/storage"
 import { toast } from "sonner"
@@ -44,6 +45,7 @@ export default function Products() {
   const selectedSizesRef = useRef<Record<string, string>>({})
 
   const { addToCart } = useCart()
+  const { t } = useLanguage()
   const q = useQuery()
 
   const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
@@ -183,7 +185,7 @@ export default function Products() {
     return (
       <div className="section-padding">
         <div className="container-custom rounded-2xl border border-slate-200 bg-white p-8 text-center text-muted-foreground">
-          <h2 className="text-xl font-semibold text-slate-900">No products found</h2>
+          <h2 className="text-xl font-semibold text-slate-900">{t("products.no_results")}</h2>
           <p className="mt-2 text-sm">Try another search or clear filters to view all products.</p>
           <div className="mt-5 flex items-center justify-center gap-2">
             <Button variant="outline" onClick={() => setSearchTerm("")}>
@@ -214,7 +216,7 @@ export default function Products() {
         <div className="mb-7 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Products</h1>
+              <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">{t("products.title")}</h1>
               <p className="text-sm text-slate-500">
                 {displayedProducts.length} item{displayedProducts.length !== 1 ? "s" : ""} available
                 {categoryParam ? ` in ${categoryParam}` : ""}
@@ -223,7 +225,7 @@ export default function Products() {
 
             {categoryParam && (
               <Link to="/products" className="text-sm font-medium text-primary hover:text-primary/80">
-                Clear category filter
+                {t("products.filter")}
               </Link>
             )}
           </div>
@@ -233,7 +235,7 @@ export default function Products() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search by name, category or description"
+              placeholder={t("products.search")}
               className="h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/10"
             />
 
@@ -242,7 +244,7 @@ export default function Products() {
               onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
               className="h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
             >
-              <option value="featured">Sort: Featured</option>
+              <option value="featured">{t("products.sort")}: Featured</option>
               <option value="priceLowHigh">Price: Low to High</option>
               <option value="priceHighLow">Price: High to Low</option>
               <option value="nameAZ">Name: A to Z</option>
@@ -292,7 +294,7 @@ export default function Products() {
                   </div>
 
                   <p className="text-xs text-slate-500">
-                    {stock > 0 ? `${stock} in stock` : "Out of stock"}
+                    {stock > 0 ? `${stock} in stock` : t("product.out_of_stock")}
                   </p>
 
                   {hasSizes && (
@@ -322,7 +324,7 @@ export default function Products() {
                     disabled={stock <= 0} 
                     onClick={() => handleAddToCart(product)}
                   >
-                    {stock <= 0 ? "Out of Stock" : "Add to Cart"}
+                    {stock <= 0 ? t("product.out_of_stock") : t("products.add_cart")}
                   </Button>
                 </div>
               </div>

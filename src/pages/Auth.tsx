@@ -3,18 +3,20 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Mail, ShieldCheck, Sparkles, Smartphone } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 type MainMode = "login" | "register";
 type Method = "phone" | "email";
 
-const valuePoints = [
-  "Fast sign in with mobile PIN or email",
-  "Secure checkout history and saved profile",
-  "Optional email alerts for orders and delivery",
-];
-
 export default function Auth() {
   const navigate = useNavigate();
+  const { t } = useLanguage();
+
+  const valuePoints = [
+    t("auth.value_1"),
+    t("auth.value_2"),
+    t("auth.value_3"),
+  ];
 
   const [mainMode, setMainMode] = useState<MainMode>("login");
   const [method, setMethod] = useState<Method>("phone");
@@ -326,15 +328,15 @@ export default function Auth() {
     }`;
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[radial-gradient(circle_at_top_left,_rgba(255,255,255,0.96),_rgba(239,246,255,0.9)_34%,_rgba(224,231,255,0.88)_58%,_rgba(248,250,252,1)_100%)] px-4 py-8 sm:px-6 lg:px-8">
+    <div className="relative min-h-screen overflow-hidden bg-[radial-gradient(circle_at_top_left,_rgba(255,255,255,0.96),_rgba(239,246,255,0.9)_34%,_rgba(224,231,255,0.88)_58%,_rgba(248,250,252,1)_100%)] px-3 py-4 sm:px-4 lg:px-6">
       <div className="pointer-events-none absolute inset-0">
         <div className="absolute left-[-6rem] top-[-6rem] h-48 w-48 rounded-full bg-primary/10 blur-3xl sm:h-64 sm:w-64" />
         <div className="absolute bottom-[-5rem] right-[-2rem] h-56 w-56 rounded-full bg-sky-200/40 blur-3xl sm:h-72 sm:w-72" />
       </div>
 
-      <div className="relative mx-auto flex min-h-[calc(100vh-4rem)] max-w-6xl items-center justify-center">
+      <div className="relative mx-auto flex min-h-[calc(100vh-2rem)] max-w-6xl items-center justify-center">
         <div className="grid w-full overflow-hidden rounded-[32px] border border-white/70 bg-white/80 shadow-[0_30px_100px_-35px_rgba(15,23,42,0.45)] backdrop-blur xl:grid-cols-[1fr_1.05fr]">
-          <section className="relative hidden overflow-hidden bg-slate-950 px-10 py-12 text-white xl:flex xl:flex-col xl:justify-between">
+          <section className="relative hidden overflow-hidden bg-slate-950 px-8 py-10 text-white xl:flex xl:flex-col xl:justify-between">
             <div className="absolute inset-0 bg-[linear-gradient(160deg,rgba(15,23,42,0.95),rgba(29,78,216,0.78))]" />
             <div className="absolute inset-0 opacity-40">
               <div className="absolute left-10 top-10 h-24 w-24 rounded-full border border-white/20" />
@@ -342,26 +344,26 @@ export default function Auth() {
               <div className="absolute right-20 top-24 h-2 w-24 rounded-full bg-white/20" />
             </div>
 
-            <div className="relative space-y-6">
+            <div className="relative space-y-5">
               <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-medium uppercase tracking-[0.24em] text-slate-100/85">
                 <Sparkles className="h-3.5 w-3.5" />
-                Sri Veera Venkateswara
+                {t("auth.brand_title")}
               </div>
 
               <div className="space-y-4">
                 <p className="text-sm font-medium uppercase tracking-[0.28em] text-sky-200/80">
-                  Customer Access
+                  {t("auth.access_title")}
                 </p>
-                <h1 className="max-w-sm text-4xl font-semibold leading-tight">
-                  A simpler sign in experience for every order.
+                <h1 className="max-w-sm text-3xl font-semibold leading-tight">
+                  {t("auth.experience")}
                 </h1>
                 <p className="max-w-md text-sm leading-7 text-slate-200/78">
-                  Access your profile, order history, and future updates from one clean account flow.
+                  {t("auth.experience_desc")}
                 </p>
               </div>
             </div>
 
-            <div className="relative space-y-4 rounded-[28px] border border-white/10 bg-white/10 p-6 backdrop-blur-sm">
+            <div className="relative space-y-3 rounded-[24px] border border-white/10 bg-white/10 p-5 backdrop-blur-sm">
               {valuePoints.map((point) => (
                 <div key={point} className="flex items-start gap-3 text-sm text-slate-100/85">
                   <ShieldCheck className="mt-0.5 h-4 w-4 flex-none text-sky-200" />
@@ -371,35 +373,35 @@ export default function Auth() {
             </div>
           </section>
 
-          <section className="px-5 py-6 sm:px-8 sm:py-8 lg:px-10 lg:py-10">
+          <section className="px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
             <div className="mx-auto w-full max-w-xl">
-              <div className="mb-8 space-y-4">
+              <div className="mb-6 space-y-3">
                 <div className="inline-flex items-center gap-2 rounded-full border border-primary/10 bg-primary/5 px-3 py-1 text-xs font-semibold uppercase tracking-[0.24em] text-primary xl:hidden">
                   <Sparkles className="h-3.5 w-3.5" />
                   SVV Fancy Stores
                 </div>
 
-                <div className="space-y-2">
-                  <h2 className="text-3xl font-semibold tracking-tight text-slate-950">
+                <div className="space-y-1">
+                  <h2 className="text-2xl font-semibold tracking-tight text-slate-950">
                     {askEmailLater
-                      ? "Add email for updates"
+                      ? t("auth.add_email")
                       : mainMode === "login"
-                      ? "Welcome back"
-                      : "Create your account"}
+                      ? t("auth.welcome_back")
+                      : t("auth.create_account")}
                   </h2>
                   <p className="max-w-lg text-sm leading-6 text-slate-500">
                     {askEmailLater
-                      ? "You can add an email now to receive order, shipping, and delivery notifications."
+                      ? t("auth.email_desc")
                       : mainMode === "login"
-                      ? "Continue with your preferred sign in method."
-                      : "Set up a secure account in a few quick steps."}
+                      ? t("auth.login_desc")
+                      : t("auth.register_desc")}
                   </p>
                 </div>
               </div>
 
               {!askEmailLater && (
                 <>
-                  <div className="mb-8 rounded-[26px] border border-slate-200 bg-white p-1.5 shadow-sm">
+                    <div className="mb-6 rounded-[24px] border border-slate-200 bg-white p-1.5 shadow-sm">
                     <div className="flex gap-1.5">
                       <button
                         onClick={() => {
@@ -410,7 +412,7 @@ export default function Auth() {
                       >
                         <span className="inline-flex items-center gap-2">
                           <Smartphone className="h-4 w-4" />
-                          Phone
+                          {t("auth.phone_tab")}
                         </span>
                       </button>
                       <button
@@ -422,7 +424,7 @@ export default function Auth() {
                       >
                         <span className="inline-flex items-center gap-2">
                           <Mail className="h-4 w-4" />
-                          Email
+                          {t("auth.email_tab")}
                         </span>
                       </button>
                     </div>
@@ -448,16 +450,16 @@ export default function Auth() {
                     <div className="mb-5 flex items-center justify-between gap-4">
                       <div>
                         <p className="text-sm font-semibold text-slate-900">
-                          {method === "phone" ? "Phone access" : "Email access"}
+                          {method === "phone" ? t("auth.phone_label") : t("auth.email_label")}
                         </p>
                         <p className="text-xs text-slate-500">
                           {method === "phone"
-                            ? "Use your 10-digit mobile number and secure PIN."
-                            : "Use your email and password for account access."}
+                            ? t("auth.phone_desc")
+                            : t("auth.email_desc_form")}
                         </p>
                       </div>
                       <div className="hidden rounded-2xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-500 sm:block">
-                        {mainMode === "login" ? "Returning customer" : "New customer"}
+                        {mainMode === "login" ? t("auth.returning") : t("auth.new")}
                       </div>
                     </div>
 
@@ -468,7 +470,7 @@ export default function Auth() {
                             type="tel"
                             inputMode="numeric"
                             pattern="[0-9]*"
-                            placeholder="Mobile Number"
+                            placeholder={t("auth.mobile_number")}
                             value={phone}
                             onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
                             maxLength={10}
@@ -480,7 +482,7 @@ export default function Auth() {
                               type={showPin ? "text" : "password"}
                               inputMode="numeric"
                               pattern="[0-9]*"
-                              placeholder={mainMode === "register" ? "Set 4-digit PIN" : "Enter 4-digit PIN"}
+                              placeholder={mainMode === "register" ? t("auth.set_pin") : t("auth.enter_pin")}
                               value={pin}
                               onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
                               maxLength={4}
@@ -502,7 +504,7 @@ export default function Auth() {
                                 type={showConfirmPin ? "text" : "password"}
                                 inputMode="numeric"
                                 pattern="[0-9]*"
-                                placeholder="Confirm 4-digit PIN"
+                                placeholder={t("auth.confirm_pin")}
                                 value={confirmPin}
                                 onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
                                 maxLength={4}
@@ -524,7 +526,7 @@ export default function Auth() {
                           {mainMode === "register" && (
                             <input
                               type="text"
-                              placeholder="Full Name"
+                              placeholder={t("auth.full_name")}
                               value={name}
                               onChange={(e) => setName(e.target.value)}
                               className={inputClassName}
@@ -533,7 +535,7 @@ export default function Auth() {
 
                           <input
                             type="email"
-                            placeholder="Email Address"
+                            placeholder={t("auth.email_address")}
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             className={inputClassName}
@@ -542,7 +544,7 @@ export default function Auth() {
                           <div className="relative">
                             <input
                               type={showPassword ? "text" : "password"}
-                              placeholder={mainMode === "register" ? "Create Password" : "Password"}
+                              placeholder={mainMode === "register" ? t("auth.create_password") : t("auth.password")}
                               value={password}
                               onChange={(e) => setPassword(e.target.value)}
                               className={passwordInputClassName}
@@ -561,7 +563,7 @@ export default function Auth() {
                             <div className="relative">
                               <input
                                 type={showConfirmPassword ? "text" : "password"}
-                                placeholder="Confirm Password"
+                                placeholder={t("auth.confirm_password")}
                                 value={confirmPassword}
                                 onChange={(e) => setConfirmPassword(e.target.value)}
                                 className={passwordInputClassName}
@@ -587,16 +589,16 @@ export default function Auth() {
                     className="w-full rounded-2xl bg-slate-950 px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300"
                   >
                     {loading
-                      ? "Please wait..."
+                      ? t("auth.please_wait")
                       : mainMode === "login"
-                      ? "Login"
-                      : "Register"}
+                      ? t("auth.login_btn")
+                      : t("auth.register_btn")}
                   </button>
 
                   <div className="relative py-1">
                     <div className="absolute inset-x-0 top-1/2 h-px bg-slate-200" />
                     <span className="relative mx-auto block w-fit rounded-full bg-white px-3 text-xs font-medium uppercase tracking-[0.18em] text-slate-400">
-                      Or continue with
+                      {t("auth.or")}
                     </span>
                   </div>
 
@@ -626,12 +628,12 @@ export default function Auth() {
                           fill="#EA4335"
                         />
                       </svg>
-                      <span>Continue with Google</span>
+                      <span>{t("auth.google_signin")}</span>
                     </span>
                   </button>
 
                   <p className="text-center text-sm text-slate-500">
-                    {mainMode === "login" ? "Don't have an account? " : "Already have an account? "}
+                    {mainMode === "login" ? t("auth.no_account") : t("auth.have_account")}
                     <button
                       type="button"
                       onClick={() => {
@@ -640,19 +642,19 @@ export default function Auth() {
                       }}
                       className="font-semibold text-primary transition hover:text-primary/80"
                     >
-                      {mainMode === "login" ? "Sign up" : "Login"}
+                      {mainMode === "login" ? t("auth.switch_register") : t("auth.switch_login")}
                     </button>
                   </p>
                 </div>
               ) : (
                 <div className="space-y-5 rounded-[28px] border border-slate-200/80 bg-slate-50/60 p-4 sm:p-5">
                   <div className="rounded-2xl border border-primary/15 bg-primary/5 px-4 py-3 text-sm text-slate-700">
-                    Add your email to receive order updates, shipping updates, and delivery notifications.
+                    {t("auth.email_desc")}
                   </div>
 
                   <input
                     type="email"
-                    placeholder="Enter email address"
+                    placeholder={t("auth.email_address")}
                     value={notificationEmail}
                     onChange={(e) => setNotificationEmail(e.target.value)}
                     className={inputClassName}
@@ -663,14 +665,14 @@ export default function Auth() {
                     disabled={loading || !notificationEmail.trim()}
                     className="w-full rounded-2xl bg-emerald-600 px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
                   >
-                    {loading ? "Please wait..." : "Save Email"}
+                    {loading ? t("auth.please_wait") : t("auth.save_email_btn")}
                   </button>
 
                   <button
                     onClick={() => navigate("/")}
                     className="w-full text-sm text-slate-500 transition hover:text-slate-700"
                   >
-                    Skip for now
+                    {t("auth.skip_link")}
                   </button>
                 </div>
               )}

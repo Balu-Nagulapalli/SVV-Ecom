@@ -3,17 +3,19 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { Menu, X, ShoppingCart, User, LogOut, ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useCart } from "@/contexts/CartContext"
+import { useLanguage } from "@/contexts/LanguageContext"
+import { LanguageSelector } from "@/components/LanguageSelector"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { isAdminEmail } from "@/lib/auth"
 
-const navLinks = [
-  { to: "/", label: "Home" },
-  { to: "/products", label: "Products" },
-  { to: "/track-order", label: "Track Order" },
-  { to: "/gallery", label: "Gallery" },
-  { to: "/contact", label: "Contact" },
-  { to: "/about", label: "About Us" },
+const navLinksBase = [
+  { to: "/", translationKey: "nav.home" },
+  { to: "/products", translationKey: "nav.products" },
+  { to: "/track-order", translationKey: "nav.track_order" },
+  { to: "/gallery", translationKey: "nav.gallery" },
+  { to: "/contact", translationKey: "nav.contact" },
+  { to: "/about", translationKey: "nav.about" },
 ]
 
 export function Header() {
@@ -24,6 +26,7 @@ export function Header() {
   const location = useLocation()
   const navigate = useNavigate()
   const { totalItems } = useCart()
+  const { t } = useLanguage()
 
   const [userName, setUserName] = useState<string | null>(null)
   const [userEmail, setUserEmail] = useState<string | null>(null)
@@ -88,25 +91,25 @@ export function Header() {
   const adminReportsLabel = "Reports"
 
   return (
-    <header className="sticky top-0 z-50 bg-card shadow-sm border-b border-border">
+    <header className="sticky top-0 z-50 bg-card shadow-md border-b border-border/20">
       <div className="container-custom">
-        <div className="flex items-center justify-between h-16 md:h-20">
+        <div className="flex items-center justify-between h-16 md:h-20 px-2 md:px-0">
           {/* Logo */}
-          <Link to="/" className="flex items-center space-x-2">
-            <div className="hero-gradient text-primary-foreground font-bold text-lg md:text-xl px-3 py-1.5 rounded-lg">
+          <Link to="/" className="flex items-center space-x-2 flex-shrink-0">
+            <div className="hero-gradient text-primary-foreground font-bold text-xs md:text-lg px-3 md:px-3.5 py-2 md:py-2.5 rounded-xl shadow-lg">
               SVVF
             </div>
             <div className="hidden sm:block">
-              <h1 className="text-sm md:text-base font-semibold text-foreground leading-tight">
+              <h1 className="text-sm md:text-xl font-bold text-foreground leading-tight tracking-tight">
                 Sri Veera Venkateswara
               </h1>
-              <p className="text-xs text-muted-foreground">Fancy & General Stores</p>
+              <p className="text-[10px] md:text-sm text-muted-foreground font-medium">Fancy & General Stores</p>
             </div>
           </Link>
 
           {/* Desktop Navigation */}
           <nav className="hidden lg:flex items-center space-x-1">
-            {navLinks.map((link) => (
+            {navLinksBase.map((link) => (
               <Link
                 key={link.to}
                 to={link.to}
@@ -116,20 +119,23 @@ export function Header() {
                     : "text-foreground hover:bg-secondary"
                 }`}
               >
-                {link.label}
+                {t(link.translationKey)}
               </Link>
             ))}
           </nav>
 
           {/* Action Buttons */}
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-2.5 md:space-x-4">
+            {/* Language Selector */}
+            <LanguageSelector />
+
             {/* ✅ Hide cart for admin */}
             {!isAdmin && (
               <Link to="/cart" className="relative">
-                <Button variant="ghost" size="icon" className="relative">
-                  <ShoppingCart className="h-5 w-5" />
+                <Button variant="ghost" size="icon" className="relative h-11 w-11 md:h-12 md:w-12 hover:bg-secondary transition-all">
+                  <ShoppingCart className="h-5.5 md:h-6 w-5.5 md:w-6" />
                   {totalItems > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">
+                    <span className="absolute -top-2 -right-2 bg-primary text-primary-foreground text-xs font-bold rounded-full h-6 w-6 flex items-center justify-center shadow-lg">
                       {totalItems}
                     </span>
                   )}
@@ -147,18 +153,18 @@ export function Header() {
                     onClick={() => setIsProfileOpen(!isProfileOpen)}
                     className="relative group"
                   >
-                    <div className="h-8 w-8 rounded-full bg-primary/20 text-primary font-bold flex items-center justify-center">
+                    <div className="h-11 w-11 md:h-12 md:w-12 rounded-full bg-gradient-to-br from-primary/30 to-primary/10 text-primary font-bold flex items-center justify-center shadow-md hover:shadow-lg transition-all">
                       {(displayName?.[0] ?? "U").toUpperCase()}
                     </div>
                   </Button>
 
                   {/* Profile Dropdown Menu */}
                   {isProfileOpen && (
-                    <div className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden animate-fade-in z-50">
+                    <div className="absolute right-0 mt-2.5 w-56 bg-card rounded-lg shadow-xl border border-border overflow-hidden animate-fade-in z-50">
                       {/* User Info Header */}
-                      <div className="bg-gradient-to-r from-primary/10 to-primary/5 p-4 border-b border-gray-200">
-                        <p className="text-xs text-gray-600">Logged in as</p>
-                        <p className="font-semibold text-gray-900 line-clamp-1">{displayName}</p>
+                      <div className="bg-gradient-to-r from-primary/15 to-primary/5 p-4 border-b border-border">
+                        <p className="text-xs text-muted-foreground font-medium">Logged in as</p>
+                        <p className="font-semibold text-foreground line-clamp-1">{displayName}</p>
                         {isAdmin && (
                           <span className="inline-block mt-2 text-[10px] px-2 py-0.5 rounded-full bg-destructive text-destructive-foreground font-bold">
                             ADMIN
@@ -174,9 +180,9 @@ export function Header() {
                             navigate("/profile")
                             setIsProfileOpen(false)
                           }}
-                          className="w-full px-4 py-2.5 text-sm text-left text-foreground hover:bg-secondary flex items-center gap-3 transition-colors"
+                          className="w-full px-5 py-3.5 text-sm text-left text-foreground hover:bg-secondary/60 flex items-center gap-3 transition-colors duration-200 font-medium"
                         >
-                          <User className="h-4 w-4 text-primary" />
+                          <User className="h-5 w-5 text-primary" />
                           Profile Data
                         </button>
 
@@ -186,8 +192,8 @@ export function Header() {
                           onClick={() => setIsProfileOpen(false)}
                           className="block w-full"
                         >
-                          <button className="w-full px-4 py-2.5 text-sm text-left text-foreground hover:bg-secondary flex items-center gap-3 transition-colors">
-                            <ShoppingCart className="h-4 w-4 text-primary" />
+                          <button className="w-full px-5 py-3.5 text-sm text-left text-foreground hover:bg-secondary/60 flex items-center gap-3 transition-colors duration-200 font-medium">
+                            <ShoppingCart className="h-5 w-5 text-primary" />
                             {ordersLabel}
                           </button>
                         </Link>
@@ -195,13 +201,13 @@ export function Header() {
                         {/* Admin Links */}
                         {isAdmin && (
                           <>
-                            <div className="border-t border-gray-200 my-2"></div>
+                            <div className="border-t border-border my-2"></div>
                             <Link
                               to={adminProductsPath}
                               onClick={() => setIsProfileOpen(false)}
                               className="block w-full"
                             >
-                              <button className="w-full px-4 py-2.5 text-sm text-left text-foreground hover:bg-secondary flex items-center gap-3 transition-colors">
+                              <button className="w-full px-5 py-3 text-sm text-left text-foreground hover:bg-secondary/60 flex items-center gap-3 transition-colors duration-200 font-medium">
                                 📦 {adminProductsLabel}
                               </button>
                             </Link>
@@ -211,7 +217,7 @@ export function Header() {
                               onClick={() => setIsProfileOpen(false)}
                               className="block w-full"
                             >
-                              <button className="w-full px-4 py-2.5 text-sm text-left text-foreground hover:bg-secondary flex items-center gap-3 transition-colors">
+                              <button className="w-full px-5 py-3 text-sm text-left text-foreground hover:bg-secondary/60 flex items-center gap-3 transition-colors duration-200 font-medium">
                                 🏷️ {adminCategoriesLabel}
                               </button>
                             </Link>
@@ -221,21 +227,21 @@ export function Header() {
                               onClick={() => setIsProfileOpen(false)}
                               className="block w-full"
                             >
-                              <button className="w-full px-4 py-2.5 text-sm text-left text-foreground hover:bg-secondary flex items-center gap-3 transition-colors">
+                              <button className="w-full px-5 py-3 text-sm text-left text-foreground hover:bg-secondary/60 flex items-center gap-3 transition-colors duration-200 font-medium">
                                 📊 {adminReportsLabel}
                               </button>
                             </Link>
                           </>
                         )}
 
-                        <div className="border-t border-gray-200 my-2"></div>
+                        <div className="border-t border-border my-2"></div>
 
                         {/* Logout */}
                         <button
                           onClick={handleLogout}
-                          className="w-full px-4 py-2.5 text-sm text-left text-destructive hover:bg-destructive/5 flex items-center gap-3 transition-colors"
+                          className="w-full px-5 py-3.5 text-sm text-left text-destructive hover:bg-destructive/10 flex items-center gap-3 transition-colors duration-200 font-medium"
                         >
-                          <LogOut className="h-4 w-4" />
+                          <LogOut className="h-5 w-5" />
                           Logout
                         </button>
                       </div>
@@ -256,29 +262,29 @@ export function Header() {
             <Button
               variant="ghost"
               size="icon"
-              className="lg:hidden"
+              className="lg:hidden h-11 w-11 md:h-12 md:w-12 hover:bg-secondary"
               onClick={() => setIsMenuOpen(!isMenuOpen)}
             >
-              {isMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              {isMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
             </Button>
           </div>
         </div>
 
         {isMenuOpen && (
-          <nav className="lg:hidden py-4 border-t border-border animate-fade-in">
+          <nav className="lg:hidden py-4 border-t border-border/20 animate-fade-in bg-secondary/30">
             <div className="flex flex-col space-y-1">
-              {navLinks.map((link) => (
+              {navLinksBase.map((link) => (
                 <Link
                   key={link.to}
                   to={link.to}
                   onClick={() => setIsMenuOpen(false)}
-                  className={`px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
+                  className={`px-4 py-3 rounded-lg text-sm font-semibold transition-all duration-200 ${
                     isActive(link.to)
-                      ? "bg-primary text-primary-foreground"
-                      : "text-foreground hover:bg-secondary"
+                      ? "bg-primary text-primary-foreground shadow-md"
+                      : "text-foreground hover:bg-secondary/70"
                   }`}
                 >
-                  {link.label}
+                  {t(link.translationKey)}
                 </Link>
               ))}
             </div>

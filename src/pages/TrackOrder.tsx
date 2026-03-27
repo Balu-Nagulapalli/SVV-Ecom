@@ -1,5 +1,6 @@
 import { FormEvent, useMemo, useState } from "react"
 import { useLocation } from "react-router-dom"
+import { useLanguage } from "@/contexts/LanguageContext"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
@@ -72,6 +73,7 @@ function getPaymentLabel(paymentMethod: string | null, paymentId: string | null)
 }
 
 export default function TrackOrder() {
+  const { t } = useLanguage()
   const location = useLocation()
   const initialOrderCode = useMemo(() => {
     const p = new URLSearchParams(location.search)

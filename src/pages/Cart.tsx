@@ -3,10 +3,12 @@ import { Trash2, Plus, Minus, ShoppingBag, ArrowLeft, CreditCard } from "lucide-
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useCart, CartItem } from "@/contexts/CartContext"
+import { useLanguage } from "@/contexts/LanguageContext"
 import { resolveProductImageUrl } from "@/lib/storage"
 
 export default function Cart() {
   const { items, removeFromCart, updateQuantity, clearCart, totalPrice } = useCart()
+  const { t } = useLanguage()
   const navigate = useNavigate()
 
   const handleCheckout = () => {
@@ -20,12 +22,12 @@ export default function Cart() {
           <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-6">
             <ShoppingBag className="h-10 w-10 text-primary" />
           </div>
-          <h1 className="text-2xl font-bold mb-2">Your Cart is Empty</h1>
+          <h1 className="text-2xl font-bold mb-2">{t("cart.empty")}</h1>
           <p className="text-muted-foreground mb-6">Looks like you haven't added any products yet.</p>
           <Link to="/products">
             <Button className="gap-2">
               <ShoppingBag className="h-4 w-4" />
-              Browse Products
+              {t("cart.continue")}
             </Button>
           </Link>
         </div>
@@ -37,7 +39,7 @@ export default function Cart() {
     <div>
       <section className="hero-gradient text-primary-foreground py-12 md:py-16">
         <div className="container-custom text-center">
-          <h1 className="text-3xl md:text-4xl font-bold mb-2">Shopping Cart</h1>
+          <h1 className="text-3xl md:text-4xl font-bold mb-2">{t("cart.title")}</h1>
           <p className="text-primary-foreground/90">Review your selected items</p>
         </div>
       </section>
@@ -48,7 +50,7 @@ export default function Cart() {
             <div className="flex justify-between mb-4">
               <Link to="/products" className="text-primary flex items-center gap-2 hover:underline">
                 <ArrowLeft className="h-4 w-4" />
-                Continue Shopping
+                {t("cart.continue")}
               </Link>
               <Button variant="ghost" size="sm" onClick={clearCart} className="text-destructive">
                 Clear Cart
@@ -101,7 +103,7 @@ export default function Cart() {
           <div>
             <Card className="sticky top-24 shadow-lg">
               <CardHeader>
-                <CardTitle>Order Summary</CardTitle>
+                <CardTitle>{t("cart.title")} {t("common.close")}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 {items.map((item: CartItem) => (
@@ -115,13 +117,13 @@ export default function Cart() {
                 ))}
 
                 <div className="border-t pt-4 flex justify-between font-bold text-lg">
-                  <span>Total</span>
+                  <span>{t("cart.total")}</span>
                   <span className="text-primary">₹{totalPrice}</span>
                 </div>
 
                 <Button className="w-full gap-2" size="lg" onClick={handleCheckout}>
                   <CreditCard className="h-4 w-4" />
-                  Proceed to Checkout
+                  {t("cart.checkout")}
                 </Button>
 
                 <p className="text-xs text-center text-muted-foreground">

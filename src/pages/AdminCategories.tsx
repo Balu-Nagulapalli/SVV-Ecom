@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabase"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
+import { useLanguage } from "@/contexts/LanguageContext"
 
 type Category = {
   id: string
@@ -13,6 +14,7 @@ type Category = {
 }
 
 export default function AdminCategories() {
+  const { t } = useLanguage()
   const [rows, setRows] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)

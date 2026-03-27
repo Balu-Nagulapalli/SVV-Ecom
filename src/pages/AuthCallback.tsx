@@ -2,9 +2,11 @@ import { useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import { CheckCircle2, Sparkles } from "lucide-react"
 import { supabase } from "@/lib/supabase"
+import { useLanguage } from "@/contexts/LanguageContext"
 
 export default function AuthCallback() {
   const navigate = useNavigate()
+  const { t } = useLanguage()
 
   useEffect(() => {
     const handleSession = async () => {
@@ -68,19 +70,19 @@ export default function AuthCallback() {
 
           <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-600">
             <Sparkles className="h-3.5 w-3.5" />
-            Account Verification
+            {t("callback.verification")}
           </div>
 
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-            Email Confirmed
+            {t("callback.confirmed")}
           </h1>
 
           <p className="mt-3 text-sm leading-7 text-slate-600 sm:text-base">
-            Your email has been verified successfully. Your account is now ready to use.
+            {t("callback.success_msg")}
           </p>
 
           <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-            Redirecting you to SVV Fancy Stores...
+            {t("callback.redirecting")}
           </div>
 
           <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-slate-100">
