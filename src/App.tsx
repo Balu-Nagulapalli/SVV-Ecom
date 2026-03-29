@@ -33,6 +33,8 @@ import { Layout } from "@/components/layout/Layout"
 
 import ProtectedRoute from "@/components/ProtectedRoute"
 import AdminRoute from "@/components/AdminRoute"
+import { PWAInstallPrompt } from "@/components/PWAInstallPrompt"
+import { PWAUpdatePrompt } from "@/components/PWAUpdatePrompt"
 
 function ScrollToTop() {
   const location = useLocation()
@@ -235,6 +237,8 @@ export default function App() {
       <CartProvider>
         <Router>
           <RouteTopLoader />
+          <PWAInstallPrompt />
+          <PWAUpdatePrompt />
           <ScrollToTop />
           <Layout>
             <AnimatedRoutes />
