@@ -60,6 +60,13 @@ const translations: Record<Language, Record<string, string>> = {
     "checkout.title": "Checkout",
     "checkout.payment": "Payment Method",
     "checkout.place": "Place Order",
+    "checkout.promo_code": "Promo Code",
+    "checkout.apply_coupon": "Apply",
+    "checkout.remove_coupon": "Remove",
+    "checkout.coupon_applied": "Coupon applied!",
+    "checkout.coupon_invalid": "Invalid coupon code",
+    "checkout.coupon_expired": "Coupon has expired",
+    "checkout.min_order_required": "Minimum order value required",
 
     // Common
     "common.logout": "Logout",
@@ -68,6 +75,7 @@ const translations: Record<Language, Record<string, string>> = {
     "common.admin_orders": "Admin Orders",
     "common.admin_products": "Admin Products",
     "common.admin_categories": "Admin Categories",
+    "common.admin_coupons": "Coupons",
     "common.reports": "Reports",
     "common.loading": "Loading...",
     "common.error": "Error",
@@ -230,6 +238,13 @@ const translations: Record<Language, Record<string, string>> = {
     "checkout.title": "చెక్‌అవుట్",
     "checkout.payment": "చెల్లింపు పద్ధతి",
     "checkout.place": "ఆర్డర్ ఉంచండి",
+    "checkout.promo_code": "ప్రమోషనల్ కోడ్",
+    "checkout.apply_coupon": "దరఖాస్తు చేయండి",
+    "checkout.remove_coupon": "తీసివేయండి",
+    "checkout.coupon_applied": "కూపన్ వర్తించబడింది!",
+    "checkout.coupon_invalid": "చెల్లని కూపన్ కోడ్",
+    "checkout.coupon_expired": "కూపన్ గడువు ముగియింది",
+    "checkout.min_order_required": "కనీస ఆర్డర్ విలువ అవసరం",
 
     // Common
     "common.logout": "లాగ్ అవుట్",
@@ -238,6 +253,7 @@ const translations: Record<Language, Record<string, string>> = {
     "common.admin_orders": "అడ్మిన్ ఆర్డర్‌లు",
     "common.admin_products": "అడ్మిన్ ఉత్పత్తులు",
     "common.admin_categories": "అడ్మిన్ వర్గాలు",
+    "common.admin_coupons": "కూపన్‌లు",
     "common.reports": "నివేదికలు",
     "common.loading": "లోడ్ చేస్తున్నారు...",
     "common.error": "లోపం",

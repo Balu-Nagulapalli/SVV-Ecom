@@ -2,6 +2,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Menu, X, ShoppingCart, User, LogOut, ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { useCart } from "@/contexts/CartContext"
 import { useLanguage } from "@/contexts/LanguageContext"
 import { LanguageSelector } from "@/components/LanguageSelector"
@@ -25,7 +26,7 @@ export function Header() {
   
   const location = useLocation()
   const navigate = useNavigate()
-  const { totalItems } = useCart()
+  const { totalItems, clearCart } = useCart()
   const { t } = useLanguage()
 
   const [userName, setUserName] = useState<string | null>(null)
@@ -70,12 +71,30 @@ export function Header() {
   const isActive = (path: string) => location.pathname === path
 
   const handleLogout = async () => {
-    const { error } = await supabase.auth.signOut()
-    if (error) return toast.error(error.message)
+    try {
+      const { error } = await supabase.auth.signOut()
+      if (error) {
+        console.error("Logout error:", error)
+        toast.error("Logout failed: " + error.message)
+        return
+      }
 
-    toast.success("Logged out ✅")
-    setIsProfileOpen(false)
-    navigate("/")
+      // Clear user state and cart
+      setUserName(null)
+      setUserEmail(null)
+      setIsProfileOpen(false)
+      clearCart()
+
+      toast.success("Logged out ✅")
+      
+      // Navigate after brief delay to ensure state is cleared
+      setTimeout(() => {
+        navigate("/")
+      }, 300)
+    } catch (err: any) {
+      console.error("Logout error:", err)
+      toast.error("Logout failed: " + (err?.message || "Unknown error"))
+    }
   }
 
   const ordersPath = isAdmin ? "/admin/orders" : "/orders"
@@ -89,6 +108,9 @@ export function Header() {
 
   const adminReportsPath = "/admin/reports"
   const adminReportsLabel = "Reports"
+
+  const adminCouponsPath = "/admin/coupons"
+  const adminCouponsLabel = "Coupons"
 
   return (
     <header className="sticky top-0 z-50 bg-card shadow-md border-b border-border/20">
@@ -151,11 +173,13 @@ export function Header() {
                     variant="ghost"
                     size="icon"
                     onClick={() => setIsProfileOpen(!isProfileOpen)}
-                    className="relative group"
+                    className="relative group p-0"
                   >
-                    <div className="h-11 w-11 md:h-12 md:w-12 rounded-full bg-gradient-to-br from-primary/30 to-primary/10 text-primary font-bold flex items-center justify-center shadow-md hover:shadow-lg transition-all">
-                      {(displayName?.[0] ?? "U").toUpperCase()}
-                    </div>
+                    <Avatar className="h-11 w-11 md:h-12 md:w-12 bg-gradient-to-br from-primary/30 to-primary/10 shadow-md hover:shadow-lg transition-all cursor-pointer">
+                      <AvatarFallback className="bg-gradient-to-br from-primary/30 to-primary/10 text-primary font-bold">
+                        {(displayName?.[0] ?? "U").toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
                   </Button>
 
                   {/* Profile Dropdown Menu */}
@@ -229,6 +253,16 @@ export function Header() {
                             >
                               <button className="w-full px-5 py-3 text-sm text-left text-foreground hover:bg-secondary/60 flex items-center gap-3 transition-colors duration-200 font-medium">
                                 📊 {adminReportsLabel}
+                              </button>
+                            </Link>
+
+                            <Link
+                              to={adminCouponsPath}
+                              onClick={() => setIsProfileOpen(false)}
+                              className="block w-full"
+                            >
+                              <button className="w-full px-5 py-3 text-sm text-left text-foreground hover:bg-secondary/60 flex items-center gap-3 transition-colors duration-200 font-medium">
+                                🎟️ {adminCouponsLabel}
                               </button>
                             </Link>
                           </>

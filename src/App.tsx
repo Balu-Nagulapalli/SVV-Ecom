@@ -10,6 +10,7 @@ import ProductDetails from "@/pages/ProductDetails"
 import AdminReports from "@/pages/AdminReports"
 import AdminCategories from "@/pages/AdminCategories"
 import AdminProducts from "@/pages/AdminProducts"
+import AdminCoupons from "@/pages/AdminCoupons"
 import Gallery from "@/pages/Gallery"
 import Contact from "@/pages/Contact"
 import About from "@/pages/About"
@@ -205,6 +206,15 @@ function AnimatedRoutes() {
             element={
               <AdminRoute>
                 <AdminReports />
+              </AdminRoute>
+            }
+          />
+
+          <Route
+            path="/admin/coupons"
+            element={
+              <AdminRoute>
+                <AdminCoupons />
               </AdminRoute>
             }
           />

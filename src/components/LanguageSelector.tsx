@@ -1,6 +1,5 @@
 import { useLanguage } from "@/contexts/LanguageContext"
 import { Button } from "@/components/ui/button"
-import { Globe } from "lucide-react"
 import { useState, useRef, useEffect } from "react"
 
 export function LanguageSelector() {
@@ -9,8 +8,8 @@ export function LanguageSelector() {
   const dropdownRef = useRef<HTMLDivElement>(null)
 
   const languages = [
-    { code: "en" as const, name: "English", flag: "🇬🇧" },
-    { code: "te" as const, name: "Telugu", flag: "🇮🇳" },
+    { code: "en" as const, name: "English", indicator: "E" },
+    { code: "te" as const, name: "Telugu", indicator: "తె" },
   ]
 
   const currentLang = languages.find((l) => l.code === language)
@@ -34,9 +33,8 @@ export function LanguageSelector() {
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center gap-2"
       >
-        <Globe className="h-4 w-4" />
-        <span className="hidden sm:inline text-sm">{currentLang?.flag} {currentLang?.name}</span>
-        <span className="sm:hidden">{currentLang?.flag}</span>
+        <span className="hidden sm:inline text-sm font-semibold">{currentLang?.indicator}</span>
+        <span className="sm:hidden font-semibold">{currentLang?.indicator}</span>
       </Button>
 
       {isOpen && (
@@ -54,7 +52,7 @@ export function LanguageSelector() {
                   : "text-foreground hover:bg-secondary"
               }`}
             >
-              <span>{lang.flag}</span>
+              <span className="font-semibold text-base">{lang.indicator}</span>
               <span>{lang.name}</span>
             </button>
           ))}

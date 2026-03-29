@@ -88,6 +88,17 @@ export default function Checkout() {
   const [loading, setLoading] = useState(false)
   const [locating, setLocating] = useState(false)
   const [mapsUrl, setMapsUrl] = useState<string | null>(null)
+  
+  // Coupon state
+  const [couponCode, setCouponCode] = useState("")
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string
+    discount_type: "percentage" | "fixed"
+    discount_value: number
+    discount_amount: number
+  } | null>(null)
+  const [validatingCoupon, setValidatingCoupon] = useState(false)
+  const [couponError, setCouponError] = useState("")
 
   useEffect(() => {
     const loadCheckoutContact = async (sessionUser: any) => {
@@ -106,14 +117,19 @@ export default function Checkout() {
         .eq("id", sessionUser.id)
         .maybeSingle<ProfileRow>()
 
-      let customerEmail =
-        profile?.auth_method === "phone"
-          ? profile?.notification_email ?? ""
-          : profile?.email ?? authEmail
+      let customerEmail = authEmail
 
-      // Hide internal auth email like 9949xxxx@phone.svv from checkout UI
-      if (customerEmail?.endsWith("@phone.svv")) {
-        customerEmail = ""
+      // For phone auth, use notification email if available
+      if (profile?.auth_method === "phone") {
+        customerEmail = profile?.notification_email ?? ""
+      } else if (profile?.email && !authEmail?.endsWith("@phone.svv")) {
+        // For other auth methods (google, etc), prefer profile email if available and not internal
+        customerEmail = profile.email
+      }
+
+      // Fallback to auth email for google and other oauth methods
+      if (!customerEmail && authEmail && !authEmail.endsWith("@phone.svv")) {
+        customerEmail = authEmail
       }
 
       setEmail(customerEmail)
@@ -148,6 +164,125 @@ export default function Checkout() {
     if (phoneClean.length < 7 || phoneClean.length > 20) return "Enter a valid phone number"
 
     return null
+  }
+
+  const applyCoupon = async () => {
+    if (!couponCode.trim()) {
+      setAppliedCoupon(null)
+      return
+    }
+
+    setValidatingCoupon(true)
+    try {
+      const baseTotal = Number(totalPrice)
+      const code = couponCode.trim().toUpperCase()
+      console.log("Applying coupon:", code, "Order total:", baseTotal)
+      
+      // Use REST API directly instead of JS client
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+      const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+      
+      if (!supabaseUrl || !anonKey) {
+        throw new Error("Supabase config missing")
+      }
+
+      const response = await fetch(
+        `${supabaseUrl}/rest/v1/coupons?code=eq.${code}&select=*`,
+        {
+          method: 'GET',
+          headers: {
+            'apikey': anonKey,
+            'Authorization': `Bearer ${anonKey}`,
+            'Content-Type': 'application/json',
+          },
+        }
+      )
+
+      console.log("Response status:", response.status)
+      const coupons = await response.json()
+      console.log("Coupon query result:", { coupons, status: response.status })
+
+      if (!response.ok || !coupons || coupons.length === 0) {
+        setCouponError("Coupon code not found")
+        setAppliedCoupon(null)
+        setValidatingCoupon(false)
+        return
+      }
+
+      const coupon = coupons[0]
+      console.log("Found coupon:", coupon)
+
+      if (coupon.is_active === false) {
+        setCouponError("Coupon is inactive")
+        setAppliedCoupon(null)
+        setValidatingCoupon(false)
+        return
+      }
+
+      // Check if coupon is valid
+      const now = new Date()
+      const validFrom = new Date(coupon.valid_from)
+      const validUntil = new Date(coupon.valid_until)
+
+      console.log("Date check:", { now, validFrom, validUntil })
+
+      if (now < validFrom || now > validUntil) {
+        setCouponError("Coupon has expired or is not valid yet")
+        setAppliedCoupon(null)
+        setValidatingCoupon(false)
+        return
+      }
+
+      // Check max uses
+      if (coupon.max_uses && coupon.uses_count >= coupon.max_uses) {
+        setCouponError("Coupon usage limit reached")
+        setAppliedCoupon(null)
+        setValidatingCoupon(false)
+        return
+      }
+
+      // Check minimum order value
+      if (baseTotal < coupon.min_order_value) {
+        setCouponError(`Minimum order value of ₹${coupon.min_order_value} required`)
+        setAppliedCoupon(null)
+        setValidatingCoupon(false)
+        return
+      }
+
+      // Calculate discount
+      let discountAmount = 0
+      if (coupon.discount_type === "percentage") {
+        discountAmount = round2((baseTotal * coupon.discount_value) / 100)
+      } else {
+        discountAmount = round2(coupon.discount_value)
+      }
+
+      // Cap discount to order total
+      discountAmount = Math.min(discountAmount, baseTotal)
+
+      setAppliedCoupon({
+        code: coupon.code,
+        discount_type: coupon.discount_type,
+        discount_value: coupon.discount_value,
+        discount_amount: discountAmount,
+      })
+
+      console.log("Coupon applied successfully:", { code, discountAmount })
+      setCouponError("")
+      toast.success(`Coupon applied! Discount: ₹${discountAmount.toFixed(2)}`)
+      setValidatingCoupon(false)
+    } catch (e: any) {
+      console.error("Coupon error:", e)
+      toast.error("Coupon error: " + (e?.message || "Unknown error"))
+      setAppliedCoupon(null)
+      setValidatingCoupon(false)
+    }
+  }
+
+  const removeCoupon = () => {
+    setCouponCode("")
+    setAppliedCoupon(null)
+    setCouponError("")
   }
 
   const loadRazorpayScript = async () => {
@@ -272,6 +407,7 @@ export default function Checkout() {
         p_shipping_address: { address: address.trim() },
         p_payment_id: "COD",
         p_items: payloadItems,
+        p_coupon_code: appliedCoupon?.code || null,
       })
 
       let row = (Array.isArray(data) ? data[0] : data) as PlaceOrderRow | null
@@ -299,6 +435,7 @@ export default function Checkout() {
               customer_phone: phone.trim(),
               shipping_address: { address: address.trim() },
               items: payloadItems,
+              coupon_code: appliedCoupon?.code || null,
             }),
           })
 
@@ -367,7 +504,9 @@ export default function Checkout() {
 
       // ✅ charge fee to customer
       const baseTotal = Number(totalPrice) // ₹
-      const { finalTotal } = computeRazorpayFinal(baseTotal)
+      const discountAmount = appliedCoupon?.discount_amount || 0
+      const totalAfterCoupon = round2(baseTotal - discountAmount)
+      const { finalTotal } = computeRazorpayFinal(totalAfterCoupon)
       const amountPaise = Math.round(finalTotal * 100)
 
       const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
@@ -479,7 +618,9 @@ export default function Checkout() {
   }
 
   const baseTotal = Number(totalPrice)
-  const { fee, finalTotal } = computeRazorpayFinal(baseTotal)
+  const discountAmount = appliedCoupon?.discount_amount || 0
+  const totalAfterDiscount = round2(baseTotal - discountAmount)
+  const { fee, finalTotal } = computeRazorpayFinal(totalAfterDiscount)
 
   return (
     <div className="section-padding">
@@ -491,7 +632,7 @@ export default function Checkout() {
 
           <CardContent className="space-y-4">
             <div>
-              <label className="block mb-1 font-medium">Name</label>
+              <label className="block mb-1 font-medium">Name <span className="text-red-500">*</span></label>
               <input
                 className="w-full border p-2 rounded"
                 value={name}
@@ -501,7 +642,7 @@ export default function Checkout() {
             </div>
 
             <div>
-              <label className="block mb-1 font-medium">Email</label>
+              <label className="block mb-1 font-medium">Email <span className="text-red-500">*</span></label>
               <input
                 className="w-full border p-2 rounded"
                 value={email}
@@ -515,7 +656,7 @@ export default function Checkout() {
             </div>
 
             <div>
-              <label className="block mb-1 font-medium">Phone</label>
+              <label className="block mb-1 font-medium">Phone <span className="text-red-500">*</span></label>
               <input
                 className="w-full border p-2 rounded"
                 value={phone}
@@ -526,7 +667,7 @@ export default function Checkout() {
 
             <div>
               <div className="mb-1 flex items-center justify-between gap-2">
-                <label className="font-medium">Shipping Address</label>
+                <label className="font-medium">Shipping Address <span className="text-red-500">*</span></label>
                 <Button type="button" variant="outline" onClick={handleUseCurrentLocation} disabled={locating || loading}>
                   {locating ? "Locating..." : "Use Current Location"}
                 </Button>
@@ -550,6 +691,54 @@ export default function Checkout() {
               )}
             </div>
 
+            {/* Coupon Section */}
+            <div className="border-t pt-4">
+              <h3 className="font-bold mb-2">Promo Code</h3>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  className="flex-1 border p-2 rounded"
+                  value={couponCode}
+                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                  placeholder="Enter coupon code"
+                  disabled={validatingCoupon || !!appliedCoupon}
+                  onKeyPress={(e) => {
+                    if (e.key === "Enter" && !appliedCoupon) {
+                      applyCoupon()
+                    }
+                  }}
+                />
+                {!appliedCoupon ? (
+                  <Button
+                    type="button"
+                    onClick={applyCoupon}
+                    disabled={validatingCoupon || !couponCode.trim()}
+                    variant="outline"
+                  >
+                    {validatingCoupon ? "Checking..." : "Apply"}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    onClick={removeCoupon}
+                    variant="destructive"
+                  >
+                    Remove
+                  </Button>
+                )}
+              </div>
+              {appliedCoupon && (
+                <p className="text-sm text-green-600 mt-2">
+                  ✓ Coupon {appliedCoupon.code} applied! Saving ₹{appliedCoupon.discount_amount.toFixed(2)}
+                </p>
+              )}
+              {couponError && !appliedCoupon && (
+                <p className="text-sm text-red-600 mt-2">
+                  ✗ {couponError}
+                </p>
+              )}
+            </div>
+
             <div className="border-t pt-4">
               <h3 className="font-bold mb-2">Order Summary</h3>
 
@@ -564,8 +753,20 @@ export default function Checkout() {
               ))}
 
               <div className="flex justify-between font-bold mt-2 text-lg">
-                <span>Total</span>
+                <span>Subtotal</span>
                 <span>₹{baseTotal.toFixed(2)}</span>
+              </div>
+
+              {appliedCoupon && (
+                <div className="flex justify-between text-green-600 font-semibold">
+                  <span>Discount ({appliedCoupon.code})</span>
+                  <span>-₹{discountAmount.toFixed(2)}</span>
+                </div>
+              )}
+
+              <div className="flex justify-between font-bold mt-2 text-lg border-t pt-2">
+                <span>{appliedCoupon ? "After Discount" : "Total"}</span>
+                <span>₹{totalAfterDiscount.toFixed(2)}</span>
               </div>
 
               <div className="mt-2 space-y-1 text-sm">

@@ -8,7 +8,7 @@ export function Footer() {
       {/* Policy Links Bar */}
       <div className="container-custom pt-6">
         <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-primary-foreground/80">
-          <Link to="/privacy" className="hover:underline hover:text-primary-foreground">
+          <Link to="/privacy-policy" className="hover:underline hover:text-primary-foreground">
             Privacy Policy
           </Link>
 
@@ -20,7 +20,7 @@ export function Footer() {
 
           <span className="opacity-60">•</span>
 
-          <Link to="/refund" className="hover:underline hover:text-primary-foreground">
+          <Link to="/refund-policy" className="hover:underline hover:text-primary-foreground">
             Refund Policy
           </Link>
         </div>

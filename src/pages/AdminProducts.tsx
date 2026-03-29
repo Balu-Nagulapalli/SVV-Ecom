@@ -432,6 +432,49 @@ export default function AdminProducts() {
     setCropSelection({ x, y, w, h })
   }
 
+  // Touch event handlers for mobile
+  const handleCropTouchStart = (e: React.TouchEvent<HTMLCanvasElement>) => {
+    if (!cropDisplayRef.current || e.touches.length === 0) return
+    cropMouseDown.current = true
+    const rect = cropDisplayRef.current.getBoundingClientRect()
+    const touch = e.touches[0]
+    const x = touch.clientX - rect.left
+    const y = touch.clientY - rect.top
+    cropStartX.current = x
+    cropStartY.current = y
+    cropCurrentX.current = x
+    cropCurrentY.current = y
+    
+    // Start animation frame loop
+    cropAnimationFrame.current = requestAnimationFrame(drawCropFrame)
+  }
+
+  const handleCropTouchMove = (e: React.TouchEvent<HTMLCanvasElement>) => {
+    if (!cropMouseDown.current || !cropDisplayRef.current || e.touches.length === 0) return
+    
+    const rect = cropDisplayRef.current.getBoundingClientRect()
+    const touch = e.touches[0]
+    cropCurrentX.current = touch.clientX - rect.left
+    cropCurrentY.current = touch.clientY - rect.top
+  }
+
+  const handleCropTouchEnd = () => {
+    if (!cropMouseDown.current) return
+    cropMouseDown.current = false
+    
+    if (cropAnimationFrame.current !== null) {
+      cancelAnimationFrame(cropAnimationFrame.current)
+      cropAnimationFrame.current = null
+    }
+    
+    // Update state with final selection
+    const x = cropStartX.current
+    const y = cropStartY.current
+    const w = Math.max(0, cropCurrentX.current - x)
+    const h = Math.max(0, cropCurrentY.current - y)
+    setCropSelection({ x, y, w, h })
+  }
+
   const handleCropConfirm = async () => {
     if (!cropFile || !canvasRef.current || !cropImageRef.current) return
 
@@ -981,12 +1024,12 @@ export default function AdminProducts() {
           <>
             {/* Grid Crop Modal */}
             <Dialog open={cropOpen} onOpenChange={setCropOpen}>
-              <DialogContent className="max-w-2xl">
+              <DialogContent className="max-w-2xl w-full max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>{t("admin_products.crop_title")}</DialogTitle>
                 </DialogHeader>
                 <div className="flex flex-col gap-4">
-                  <div className="bg-black rounded overflow-hidden relative">
+                  <div className="bg-black rounded overflow-hidden relative w-full">
                     {cropFile && (
                       <>
                         <img
@@ -999,7 +1042,7 @@ export default function AdminProducts() {
                             if (!cropImageRef.current || !cropDisplayRef.current) return
                             const img = cropImageRef.current
                             const displayCanvas = cropDisplayRef.current
-                            const displayWidth = Math.min(500, img.naturalWidth)
+                            const displayWidth = Math.min(500, img.naturalWidth, window.innerWidth - 40)
                             const displayHeight = (displayWidth / img.naturalWidth) * img.naturalHeight
                             displayCanvas.width = displayWidth
                             displayCanvas.height = displayHeight
@@ -1024,7 +1067,10 @@ export default function AdminProducts() {
                           onMouseMove={handleCropMouseMove}
                           onMouseUp={handleCropMouseUp}
                           onMouseLeave={handleCropMouseUp}
-                          style={{ cursor: "crosshair", display: "block", maxWidth: "100%" }}
+                          onTouchStart={handleCropTouchStart}
+                          onTouchMove={handleCropTouchMove}
+                          onTouchEnd={handleCropTouchEnd}
+                          style={{ cursor: "crosshair", display: "block", maxWidth: "100%", width: "100%", height: "auto" }}
                         />
                       </>
                     )}
@@ -1037,7 +1083,7 @@ export default function AdminProducts() {
                     {t("admin_products.crop_tip")}
                   </div>
                 </div>
-                <DialogFooter>
+                <DialogFooter className="flex-wrap gap-2">
                   <Button
                     type="button"
                     variant="destructive"
