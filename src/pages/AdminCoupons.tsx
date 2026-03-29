@@ -165,8 +165,8 @@ export default function AdminCoupons() {
     <div className="section-padding">
       <div className="container-custom">
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Manage Coupons</CardTitle>
+          <CardHeader className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <CardTitle className="text-xl md:text-2xl">Manage Coupons</CardTitle>
             <Button
               onClick={() => {
                 resetForm()
@@ -174,6 +174,7 @@ export default function AdminCoupons() {
               }}
               variant="default"
               size="sm"
+              className="w-full md:w-auto"
             >
               + New Coupon
             </Button>
@@ -185,84 +186,159 @@ export default function AdminCoupons() {
             ) : coupons.length === 0 ? (
               <div className="text-center p-10 text-muted-foreground">No coupons yet</div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="border-b font-semibold">
-                    <tr>
-                      <th className="text-left p-2">Code</th>
-                      <th className="text-left p-2">Discount</th>
-                      <th className="text-left p-2">Min Order</th>
-                      <th className="text-left p-2">Uses</th>
-                      <th className="text-left p-2">Valid Until</th>
-                      <th className="text-left p-2">Status</th>
-                      <th className="text-left p-2">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {coupons.map((coupon) => (
-                      <tr key={coupon.id} className="border-b hover:bg-secondary/50">
-                        <td className="p-2 font-semibold">{coupon.code}</td>
-                        <td className="p-2">
-                          {coupon.discount_type === "percentage"
-                            ? `${coupon.discount_value}%`
-                            : `₹${coupon.discount_value}`}
-                        </td>
-                        <td className="p-2">₹{coupon.min_order_value}</td>
-                        <td className="p-2">
-                          {coupon.uses_count}/{coupon.max_uses || "∞"}
-                        </td>
-                        <td className="p-2 text-xs">
-                          {new Date(coupon.valid_until).toLocaleDateString()}
-                        </td>
-                        <td className="p-2">
-                          <span
-                            className={`inline-block px-2 py-1 rounded text-xs font-semibold ${
-                              coupon.is_active
-                                ? "bg-green-100 text-green-800"
-                                : "bg-red-100 text-red-800"
-                            }`}
-                          >
-                            {coupon.is_active ? "Active" : "Inactive"}
-                          </span>
-                        </td>
-                        <td className="p-2 space-x-1">
-                          <Button
-                            onClick={() => openEdit(coupon)}
-                            variant="outline"
-                            size="sm"
-                          >
-                            Edit
-                          </Button>
-                          <Button
-                            onClick={() => handleDelete(coupon.id)}
-                            variant="destructive"
-                            size="sm"
-                          >
-                            Delete
-                          </Button>
-                        </td>
+              <>
+                {/* Desktop Table View */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="border-b font-semibold">
+                      <tr>
+                        <th className="text-left p-3">Code</th>
+                        <th className="text-left p-3">Discount</th>
+                        <th className="text-left p-3">Min Order</th>
+                        <th className="text-left p-3">Uses</th>
+                        <th className="text-left p-3">Valid Until</th>
+                        <th className="text-left p-3">Status</th>
+                        <th className="text-left p-3">Actions</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {coupons.map((coupon) => (
+                        <tr key={coupon.id} className="border-b hover:bg-secondary/50">
+                          <td className="p-3 font-semibold">{coupon.code}</td>
+                          <td className="p-3">
+                            {coupon.discount_type === "percentage"
+                              ? `${coupon.discount_value}%`
+                              : `₹${coupon.discount_value}`}
+                          </td>
+                          <td className="p-3">₹{coupon.min_order_value}</td>
+                          <td className="p-3">
+                            {coupon.uses_count}/{coupon.max_uses || "∞"}
+                          </td>
+                          <td className="p-3 text-xs">
+                            {new Date(coupon.valid_until).toLocaleDateString()}
+                          </td>
+                          <td className="p-3">
+                            <span
+                              className={`inline-block px-2 py-1 rounded text-xs font-semibold ${
+                                coupon.is_active
+                                  ? "bg-green-100 text-green-800"
+                                  : "bg-red-100 text-red-800"
+                              }`}
+                            >
+                              {coupon.is_active ? "Active" : "Inactive"}
+                            </span>
+                          </td>
+                          <td className="p-3 space-x-2 flex">
+                            <Button
+                              onClick={() => openEdit(coupon)}
+                              variant="outline"
+                              size="sm"
+                            >
+                              Edit
+                            </Button>
+                            <Button
+                              onClick={() => handleDelete(coupon.id)}
+                              variant="destructive"
+                              size="sm"
+                            >
+                              Delete
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile Card View */}
+                <div className="md:hidden space-y-3">
+                  {coupons.map((coupon) => (
+                    <div
+                      key={coupon.id}
+                      className="border rounded-lg p-4 bg-secondary/30 space-y-3"
+                    >
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <p className="text-xs text-muted-foreground uppercase">Code</p>
+                          <p className="font-bold text-lg">{coupon.code}</p>
+                        </div>
+                        <span
+                          className={`inline-block px-2 py-1 rounded text-xs font-semibold ${
+                            coupon.is_active
+                              ? "bg-green-100 text-green-800"
+                              : "bg-red-100 text-red-800"
+                          }`}
+                        >
+                          {coupon.is_active ? "Active" : "Inactive"}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <p className="text-xs text-muted-foreground">Discount</p>
+                          <p className="font-semibold">
+                            {coupon.discount_type === "percentage"
+                              ? `${coupon.discount_value}%`
+                              : `₹${coupon.discount_value}`}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Min Order</p>
+                          <p className="font-semibold">₹{coupon.min_order_value}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Uses</p>
+                          <p className="font-semibold">
+                            {coupon.uses_count}/{coupon.max_uses || "∞"}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Valid Until</p>
+                          <p className="font-semibold text-sm">
+                            {new Date(coupon.valid_until).toLocaleDateString()}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex gap-2 pt-2">
+                        <Button
+                          onClick={() => openEdit(coupon)}
+                          variant="outline"
+                          size="sm"
+                          className="flex-1"
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          onClick={() => handleDelete(coupon.id)}
+                          variant="destructive"
+                          size="sm"
+                          className="flex-1"
+                        >
+                          Delete
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
           </CardContent>
         </Card>
 
         {/* Create/Edit Coupon Dialog */}
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogContent className="max-w-md">
+          <DialogContent className="max-w-full md:max-w-md p-4 md:p-6">
             <DialogHeader>
               <DialogTitle>{editingId ? "Edit Coupon" : "Create New Coupon"}</DialogTitle>
             </DialogHeader>
 
-            <div className="space-y-4">
+            <div className="space-y-4 max-h-[70vh] overflow-y-auto">
               <div>
-                <label className="block mb-1 font-medium">Coupon Code</label>
+                <label className="block mb-1 font-medium text-sm">Coupon Code</label>
                 <input
                   type="text"
-                  className="w-full border p-2 rounded"
+                  className="w-full border p-2 rounded text-base"
                   value={form.code}
                   onChange={(e) => setForm({ ...form, code: e.target.value })}
                   placeholder="e.g., SUMMER20"
@@ -271,9 +347,9 @@ export default function AdminCoupons() {
               </div>
 
               <div>
-                <label className="block mb-1 font-medium">Discount Type</label>
+                <label className="block mb-1 font-medium text-sm">Discount Type</label>
                 <select
-                  className="w-full border p-2 rounded"
+                  className="w-full border p-2 rounded text-base"
                   value={form.discount_type}
                   onChange={(e) =>
                     setForm({
@@ -288,12 +364,12 @@ export default function AdminCoupons() {
               </div>
 
               <div>
-                <label className="block mb-1 font-medium">
+                <label className="block mb-1 font-medium text-sm">
                   Discount Value {form.discount_type === "percentage" ? "(%)" : "(₹)"}
                 </label>
                 <input
                   type="number"
-                  className="w-full border p-2 rounded"
+                  className="w-full border p-2 rounded text-base"
                   value={form.discount_value}
                   onChange={(e) => setForm({ ...form, discount_value: e.target.value })}
                   placeholder="0"
@@ -303,12 +379,12 @@ export default function AdminCoupons() {
               </div>
 
               <div>
-                <label className="block mb-1 font-medium">
+                <label className="block mb-1 font-medium text-sm">
                   Max Uses (Leave empty for unlimited)
                 </label>
                 <input
                   type="number"
-                  className="w-full border p-2 rounded"
+                  className="w-full border p-2 rounded text-base"
                   value={form.max_uses}
                   onChange={(e) => setForm({ ...form, max_uses: e.target.value })}
                   placeholder="e.g., 100"
@@ -317,10 +393,10 @@ export default function AdminCoupons() {
               </div>
 
               <div>
-                <label className="block mb-1 font-medium">Minimum Order Value (₹)</label>
+                <label className="block mb-1 font-medium text-sm">Minimum Order Value (₹)</label>
                 <input
                   type="number"
-                  className="w-full border p-2 rounded"
+                  className="w-full border p-2 rounded text-base"
                   value={form.min_order_value}
                   onChange={(e) => setForm({ ...form, min_order_value: e.target.value })}
                   placeholder="0"
@@ -330,20 +406,20 @@ export default function AdminCoupons() {
               </div>
 
               <div>
-                <label className="block mb-1 font-medium">Valid From</label>
+                <label className="block mb-1 font-medium text-sm">Valid From</label>
                 <input
                   type="date"
-                  className="w-full border p-2 rounded"
+                  className="w-full border p-2 rounded text-base"
                   value={form.valid_from}
                   onChange={(e) => setForm({ ...form, valid_from: e.target.value })}
                 />
               </div>
 
               <div>
-                <label className="block mb-1 font-medium">Valid Until</label>
+                <label className="block mb-1 font-medium text-sm">Valid Until</label>
                 <input
                   type="date"
-                  className="w-full border p-2 rounded"
+                  className="w-full border p-2 rounded text-base"
                   value={form.valid_until}
                   onChange={(e) => setForm({ ...form, valid_until: e.target.value })}
                 />
@@ -357,21 +433,26 @@ export default function AdminCoupons() {
                   onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
                   className="cursor-pointer"
                 />
-                <label htmlFor="is-active" className="cursor-pointer font-medium">
+                <label htmlFor="is-active" className="cursor-pointer font-medium text-sm">
                   Active
                 </label>
               </div>
             </div>
 
-            <DialogFooter>
+            <DialogFooter className="gap-2 pt-4">
               <Button
                 variant="outline"
                 onClick={() => setIsDialogOpen(false)}
                 disabled={saving}
+                className="flex-1 md:flex-none"
               >
                 Cancel
               </Button>
-              <Button onClick={handleSave} disabled={saving}>
+              <Button
+                onClick={handleSave}
+                disabled={saving}
+                className="flex-1 md:flex-none"
+              >
                 {saving ? "Saving..." : "Save Coupon"}
               </Button>
             </DialogFooter>
