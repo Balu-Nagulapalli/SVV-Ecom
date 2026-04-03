@@ -40,11 +40,49 @@ export default function Contact() {
 
     setIsSubmitting(true);
 
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    try {
+      // Get the Supabase URL from environment
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+      
+      if (!supabaseUrl) {
+        console.error("VITE_SUPABASE_URL not configured");
+        toast.error("Configuration error. Please contact admin.");
+        setIsSubmitting(false);
+        return;
+      }
 
-    toast.success("Message sent successfully!");
-    setFormData({ name: "", email: "", message: "" });
-    setIsSubmitting(false);
+      const functionUrl = `${supabaseUrl}/functions/v1/send-contact-message`;
+      console.log("Calling function:", functionUrl);
+
+      const response = await fetch(functionUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: formData.name,
+          email: formData.email,
+          message: formData.message,
+        }),
+      });
+
+      const result = await response.json();
+      console.log("Response status:", response.status, "Result:", result);
+
+      if (!response.ok) {
+        toast.error(result.error || "Failed to send message. Please try again.");
+        setIsSubmitting(false);
+        return;
+      }
+
+      toast.success("Message sent successfully! We'll get back to you soon.");
+      setFormData({ name: "", email: "", message: "" });
+    } catch (error) {
+      console.error("Error sending contact message:", error);
+      toast.error("Failed to send message. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
