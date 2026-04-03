@@ -191,13 +191,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (!uid) return
 
     // DB upsert for logged in users
-    const { data: existing, error: selErr } = await supabase
+    let query = supabase
       .from("cart_items")
       .select("id,quantity")
       .eq("user_id", uid)
       .eq("product_id", product.id)
-      .eq("selected_size", selectedSize)
-      .maybeSingle()
+
+    // Handle NULL selected_size correctly
+    if (selectedSize) {
+      query = query.eq("selected_size", selectedSize)
+    } else {
+      query = query.is("selected_size", null)
+    }
+
+    const { data: existing, error: selErr } = await query.maybeSingle()
 
     if (selErr) {
       toast.error(selErr.message)

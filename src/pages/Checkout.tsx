@@ -86,6 +86,8 @@ export default function Checkout() {
   const [phone, setPhone] = useState("")
   const [address, setAddress] = useState("")
   const [loading, setLoading] = useState(false)
+  const [codLoading, setCodLoading] = useState(false)
+  const [razorpayLoading, setRazorpayLoading] = useState(false)
   const [locating, setLocating] = useState(false)
   const [mapsUrl, setMapsUrl] = useState<string | null>(null)
   
@@ -161,7 +163,7 @@ export default function Checkout() {
     if (!items.length) return "Cart is empty"
 
     const phoneClean = phone.trim()
-    if (phoneClean.length < 7 || phoneClean.length > 20) return "Enter a valid phone number"
+    if (phoneClean.length !== 10) return "Enter a valid 10-digit phone number"
 
     return null
   }
@@ -387,7 +389,7 @@ export default function Checkout() {
     const err = validateCommon()
     if (err) return toast.error(err)
 
-    setLoading(true)
+    setCodLoading(true)
     try {
       const accessToken = await ensureCheckoutAccessToken()
 
@@ -403,6 +405,7 @@ export default function Checkout() {
 
       const { data, error } = await supabase.rpc("place_order", {
         p_customer_name: name.trim(),
+        p_customer_email: email.trim(),
         p_customer_phone: phone.trim(),
         p_shipping_address: { address: address.trim() },
         p_payment_id: "COD",
@@ -410,10 +413,13 @@ export default function Checkout() {
         p_coupon_code: appliedCoupon?.code || null,
       })
 
+      debugLog("place_order RPC response:", { data, error })
+
       let row = (Array.isArray(data) ? data[0] : data) as PlaceOrderRow | null
 
       if (error) {
         const msg = String(error?.message ?? "").toLowerCase()
+        debugLog("place_order error:", error)
 
         // Guest fallback: place COD via Edge Function using service role backend path.
         if (msg.includes("not authenticated")) {
@@ -477,7 +483,7 @@ export default function Checkout() {
 
       toast.error(getFriendlyCheckoutError(err?.message, "cod"))
     } finally {
-      setLoading(false)
+      setCodLoading(false)
     }
   }
 
@@ -485,7 +491,7 @@ export default function Checkout() {
     const err = validateCommon()
     if (err) return toast.error(err)
 
-    setLoading(true)
+    setRazorpayLoading(true)
     try {
       const accessToken = await ensureCheckoutAccessToken()
 
@@ -601,11 +607,11 @@ export default function Checkout() {
             debugLog("Razorpay verify error:", e)
             toast.error(getFriendlyCheckoutError(e?.message, "razorpay"))
           } finally {
-            setLoading(false)
+            setRazorpayLoading(false)
           }
         },
         modal: {
-          ondismiss: () => setLoading(false),
+          ondismiss: () => setRazorpayLoading(false),
         },
       })
 
@@ -613,7 +619,7 @@ export default function Checkout() {
     } catch (e: any) {
       debugLog("Razorpay checkout error:", e)
       toast.error(getFriendlyCheckoutError(e?.message, "razorpay"))
-      setLoading(false)
+      setRazorpayLoading(false)
     }
   }
 
@@ -782,12 +788,12 @@ export default function Checkout() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <Button type="button" onClick={handleCOD} disabled={loading} className="w-full">
-                {loading ? "Processing..." : "Place Order (COD)"}
+              <Button type="button" onClick={handleCOD} disabled={codLoading} className="w-full">
+                {codLoading ? "Processing..." : "Place Order (COD)"}
               </Button>
 
-              <Button type="button" onClick={handleRazorpay} disabled={loading} className="w-full">
-                {loading ? "Processing..." : "Pay Online (Razorpay)"}
+              <Button type="button" onClick={handleRazorpay} disabled={razorpayLoading} className="w-full">
+                {razorpayLoading ? "Processing..." : "Pay Online (Razorpay)"}
               </Button>
             </div>
           </CardContent>

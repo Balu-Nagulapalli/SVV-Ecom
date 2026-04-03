@@ -294,7 +294,7 @@ export default function Products() {
                   </div>
 
                   <p className="text-xs text-slate-500">
-                    {stock > 0 ? `${stock} in stock` : t("product.out_of_stock")}
+                    {stock > 0 ? `${stock} in stock` : t("Sold Out")}
                   </p>
 
                   {hasSizes && (

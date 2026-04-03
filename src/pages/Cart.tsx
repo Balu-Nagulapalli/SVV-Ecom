@@ -127,7 +127,6 @@ export default function Cart() {
                 </Button>
 
                 <p className="text-xs text-center text-muted-foreground">
-                  Online payment coming soon. Visit our store for now!
                 </p>
               </CardContent>
             </Card>
