@@ -383,10 +383,15 @@ export default function AdminProducts() {
     const rect = cropDisplayRef.current.getBoundingClientRect()
     const x = e.clientX - rect.left
     const y = e.clientY - rect.top
-    cropStartX.current = x
-    cropStartY.current = y
-    cropCurrentX.current = x
-    cropCurrentY.current = y
+    
+    // Scale coordinates from displayed size to logical canvas size
+    const scaleX = cropImageDims.current.displayWidth / rect.width
+    const scaleY = cropImageDims.current.displayHeight / rect.height
+    
+    cropStartX.current = x * scaleX
+    cropStartY.current = y * scaleY
+    cropCurrentX.current = x * scaleX
+    cropCurrentY.current = y * scaleY
     
     // Start animation frame loop
     cropAnimationFrame.current = requestAnimationFrame(drawCropFrame)
@@ -411,8 +416,15 @@ export default function AdminProducts() {
     if (!cropMouseDown.current || !cropDisplayRef.current) return
     
     const rect = cropDisplayRef.current.getBoundingClientRect()
-    cropCurrentX.current = e.clientX - rect.left
-    cropCurrentY.current = e.clientY - rect.top
+    const x = e.clientX - rect.left
+    const y = e.clientY - rect.top
+    
+    // Scale coordinates from displayed size to logical canvas size
+    const scaleX = cropImageDims.current.displayWidth / rect.width
+    const scaleY = cropImageDims.current.displayHeight / rect.height
+    
+    cropCurrentX.current = x * scaleX
+    cropCurrentY.current = y * scaleY
   }
 
   const handleCropMouseUp = () => {
@@ -440,10 +452,15 @@ export default function AdminProducts() {
     const touch = e.touches[0]
     const x = touch.clientX - rect.left
     const y = touch.clientY - rect.top
-    cropStartX.current = x
-    cropStartY.current = y
-    cropCurrentX.current = x
-    cropCurrentY.current = y
+    
+    // Scale coordinates from displayed size to logical canvas size
+    const scaleX = cropImageDims.current.displayWidth / rect.width
+    const scaleY = cropImageDims.current.displayHeight / rect.height
+    
+    cropStartX.current = x * scaleX
+    cropStartY.current = y * scaleY
+    cropCurrentX.current = x * scaleX
+    cropCurrentY.current = y * scaleY
     
     // Start animation frame loop
     cropAnimationFrame.current = requestAnimationFrame(drawCropFrame)
@@ -454,8 +471,15 @@ export default function AdminProducts() {
     
     const rect = cropDisplayRef.current.getBoundingClientRect()
     const touch = e.touches[0]
-    cropCurrentX.current = touch.clientX - rect.left
-    cropCurrentY.current = touch.clientY - rect.top
+    const x = touch.clientX - rect.left
+    const y = touch.clientY - rect.top
+    
+    // Scale coordinates from displayed size to logical canvas size
+    const scaleX = cropImageDims.current.displayWidth / rect.width
+    const scaleY = cropImageDims.current.displayHeight / rect.height
+    
+    cropCurrentX.current = x * scaleX
+    cropCurrentY.current = y * scaleY
   }
 
   const handleCropTouchEnd = () => {
@@ -481,18 +505,21 @@ export default function AdminProducts() {
     try {
       const img = cropImageRef.current
       const canvas = canvasRef.current
-      canvas.width = cropSelection.w * (img.naturalWidth / cropDisplayRef.current!.width)
-      canvas.height = cropSelection.h * (img.naturalHeight / cropDisplayRef.current!.height)
+      const displayWidth = cropImageDims.current.displayWidth
+      const displayHeight = cropImageDims.current.displayHeight
+
+      canvas.width = cropSelection.w * (img.naturalWidth / displayWidth)
+      canvas.height = cropSelection.h * (img.naturalHeight / displayHeight)
 
       const ctx = canvas.getContext("2d")
       if (!ctx) return
 
       ctx.drawImage(
         img,
-        (cropSelection.x / cropDisplayRef.current!.width) * img.naturalWidth,
-        (cropSelection.y / cropDisplayRef.current!.height) * img.naturalHeight,
-        (cropSelection.w / cropDisplayRef.current!.width) * img.naturalWidth,
-        (cropSelection.h / cropDisplayRef.current!.height) * img.naturalHeight,
+        (cropSelection.x / displayWidth) * img.naturalWidth,
+        (cropSelection.y / displayHeight) * img.naturalHeight,
+        (cropSelection.w / displayWidth) * img.naturalWidth,
+        (cropSelection.h / displayHeight) * img.naturalHeight,
         0,
         0,
         canvas.width,

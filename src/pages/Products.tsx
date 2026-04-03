@@ -324,7 +324,7 @@ export default function Products() {
                     disabled={stock <= 0} 
                     onClick={() => handleAddToCart(product)}
                   >
-                    {stock <= 0 ? t("product.out_of_stock") : t("products.add_cart")}
+                    {stock <= 0 ? t("Out of Stock") : t("products.add_cart")}
                   </Button>
                 </div>
               </div>
