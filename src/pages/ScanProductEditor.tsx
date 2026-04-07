@@ -30,7 +30,6 @@ export default function ScanProductEditor() {
   const [price, setPrice] = useState<string>("")
   const [mrp, setMrp] = useState<string>("")
   const [stock, setStock] = useState<string>("0")
-  const isLocalDev = typeof window !== "undefined" && ["localhost", "127.0.0.1"].includes(window.location.hostname)
 
   const applyProductState = (row: EditableProduct) => {
     setProduct(row)
@@ -79,7 +78,8 @@ export default function ScanProductEditor() {
         return
       }
 
-      if (isLocalDev && (!res.ok || !hasJson)) {
+      // Fallback to direct Supabase query if API fails (works on both dev and production)
+      if (!res.ok || !hasJson) {
         const { data: localRow, error: localErr } = await supabase
           .from("products")
           .select("id,name,category,price,mrp,stock")
@@ -212,7 +212,8 @@ export default function ScanProductEditor() {
         return
       }
 
-      if (isLocalDev && (!res.ok || !hasJson)) {
+      // Fallback to direct Supabase update if API fails (works on both dev and production)
+      if (!res.ok || !hasJson) {
         const { data: localUpdated, error: localErr } = await supabase
           .from("products")
           .update({
