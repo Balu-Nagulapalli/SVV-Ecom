@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { Menu, X, ShoppingCart, User, LogOut, ChevronDown } from "lucide-react"
+import { Menu, X, ShoppingCart, User, LogOut, ChevronDown, QrCode } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { useCart } from "@/contexts/CartContext"
@@ -263,6 +263,17 @@ export function Header() {
                             >
                               <button className="w-full px-5 py-3 text-sm text-left text-foreground hover:bg-secondary/60 flex items-center gap-3 transition-colors duration-200 font-medium">
                                 🎟️ {adminCouponsLabel}
+                              </button>
+                            </Link>
+
+                            <Link
+                              to="/admin/scanner"
+                              onClick={() => setIsProfileOpen(false)}
+                              className="block w-full"
+                            >
+                              <button className="w-full px-5 py-3 text-sm text-left text-foreground hover:bg-secondary/60 flex items-center gap-3 transition-colors duration-200 font-medium">
+                                <QrCode className="h-5 w-5 text-primary" />
+                                Scan QR
                               </button>
                             </Link>
                           </>

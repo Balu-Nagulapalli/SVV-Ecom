@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type WheelEvent } from "react"
+import { useNavigate } from "react-router-dom"
 import { supabase } from "@/lib/supabase"
 import { compressImage } from "../utils/compressImage"
 import { normalizeProductImageInput, resolveProductImageUrl } from "@/lib/storage"
@@ -51,6 +52,7 @@ function publicUrl(path: string) {
 }
 
 export default function AdminProducts() {
+  const navigate = useNavigate()
   const { t } = useLanguage()
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<CategoryRow[]>([])

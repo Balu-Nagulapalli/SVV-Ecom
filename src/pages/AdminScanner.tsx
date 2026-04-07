@@ -4,6 +4,7 @@ import { Html5Qrcode } from "html5-qrcode"
 import { supabase } from "@/lib/supabase"
 import { isAdminEmail } from "@/lib/auth"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { toast } from "sonner"
 
 const READER_ID = "admin-qr-reader"
 
@@ -28,6 +29,7 @@ export default function AdminScanner() {
 
   const [booting, setBooting] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [showSuccess, setShowSuccess] = useState(false)
 
   const stopScanner = async () => {
     const scanner = scannerRef.current
@@ -72,8 +74,16 @@ export default function AdminScanner() {
             return
           }
 
+          // Show success animation and toast
+          setShowSuccess(true)
+          toast.success("QR scanned successfully! ✓")
+
           await stopScanner()
-          navigate(`/scan/${productId}`)
+
+          // Wait for animation to complete before navigating
+          setTimeout(() => {
+            navigate(`/scan/${productId}`)
+          }, 600)
         },
         () => {
           // Ignore continuous decode errors to keep scanner responsive.
@@ -125,7 +135,45 @@ export default function AdminScanner() {
               Scan a QR containing https://svvfancystores.app/scan/productId
             </p>
 
-            <div id={READER_ID} className="w-full min-h-[280px] overflow-hidden rounded-lg border bg-black/5 p-2" />
+            <div className="relative">
+              <div id={READER_ID} className="w-full min-h-[280px] overflow-hidden rounded-lg border bg-black/5 p-2" />
+
+              {/* Green Success Checkmark Animation */}
+              {showSuccess && (
+                <div
+                  className="absolute inset-0 flex items-center justify-center bg-green-500/20 rounded-lg backdrop-blur-sm"
+                  style={{
+                    animation: "slideOut 0.6s ease-out forwards",
+                  }}
+                >
+                  <style>{`
+                    @keyframes slideOut {
+                      0% {
+                        opacity: 1;
+                        transform: scale(1);
+                      }
+                      100% {
+                        opacity: 0;
+                        transform: scale(0.8);
+                      }
+                    }
+                  `}</style>
+                  <svg
+                    className="w-20 h-20 text-green-500"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={1.5}
+                      d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                    />
+                  </svg>
+                </div>
+              )}
+            </div>
 
             {booting && <p className="text-sm">Starting camera...</p>}
             {error && <p className="text-sm text-red-600">{error}</p>}
