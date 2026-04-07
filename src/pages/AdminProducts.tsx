@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type WheelEvent } from "react"
 import { supabase } from "@/lib/supabase"
 import { compressImage } from "../utils/compressImage"
 import { normalizeProductImageInput, resolveProductImageUrl } from "@/lib/storage"
+import QRCode from "qrcode"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
@@ -63,6 +64,9 @@ export default function AdminProducts() {
   const [editing, setEditing] = useState<Product | null>(null)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [qrProduct, setQrProduct] = useState<Product | null>(null)
+  const [qrDataUrl, setQrDataUrl] = useState("")
+  const [qrLoading, setQrLoading] = useState(false)
 
   // --- crop modal
   const [cropOpen, setCropOpen] = useState(false)
@@ -734,6 +738,35 @@ export default function AdminProducts() {
     }
   }
 
+  const getScanUrl = (productId: string) => `https://svvfancystores.app/scan/${productId}`
+
+  const openQrModal = async (p: Product) => {
+    setQrProduct(p)
+    setQrLoading(true)
+    setQrDataUrl("")
+    try {
+      const dataUrl = await QRCode.toDataURL(getScanUrl(p.id), {
+        width: 320,
+        margin: 1,
+      })
+      setQrDataUrl(dataUrl)
+    } catch {
+      toast.error("Failed to generate QR")
+    } finally {
+      setQrLoading(false)
+    }
+  }
+
+  const copyScanUrl = async () => {
+    if (!qrProduct) return
+    try {
+      await navigator.clipboard.writeText(getScanUrl(qrProduct.id))
+      toast.success("Scan URL copied")
+    } catch {
+      toast.error("Failed to copy URL")
+    }
+  }
+
   const visible = useMemo(() => products, [products])
 
   return (
@@ -1034,6 +1067,12 @@ export default function AdminProducts() {
               </Button>
 
               {editing && (
+                <Button variant="outline" onClick={() => openQrModal(editing)} disabled={saving} size="sm">
+                  Generate QR
+                </Button>
+              )}
+
+              {editing && (
                 <Button variant="destructive" onClick={() => remove(editing)} disabled={saving} size="sm">
                   {t("admin_products.delete_btn")}
                 </Button>
@@ -1049,6 +1088,56 @@ export default function AdminProducts() {
           <div className="text-center text-muted-foreground py-10">{t("admin_products.no_products")}</div>
         ) : (
           <>
+            <Dialog
+              open={Boolean(qrProduct)}
+              onOpenChange={(open) => {
+                if (!open) {
+                  setQrProduct(null)
+                  setQrDataUrl("")
+                  setQrLoading(false)
+                }
+              }}
+            >
+              <DialogContent className="max-w-md">
+                <DialogHeader>
+                  <DialogTitle>Product QR</DialogTitle>
+                </DialogHeader>
+
+                <div className="space-y-3">
+                  <div className="text-sm">
+                    <div className="font-medium">{qrProduct?.name ?? ""}</div>
+                    <div className="text-muted-foreground break-all">{qrProduct ? getScanUrl(qrProduct.id) : ""}</div>
+                  </div>
+
+                  <div className="rounded-md border p-3 flex justify-center bg-white">
+                    {qrLoading ? (
+                      <div className="text-sm text-muted-foreground py-12">Generating QR...</div>
+                    ) : qrDataUrl ? (
+                      <img src={qrDataUrl} alt="Product QR" className="h-64 w-64 max-w-full" />
+                    ) : (
+                      <div className="text-sm text-red-600 py-12">Failed to generate QR</div>
+                    )}
+                  </div>
+                </div>
+
+                <DialogFooter className="flex-wrap gap-2">
+                  <Button type="button" variant="outline" onClick={copyScanUrl} disabled={!qrProduct} size="sm">
+                    Copy URL
+                  </Button>
+                  {qrDataUrl && qrProduct ? (
+                    <a href={qrDataUrl} download={`scan-${qrProduct.id}.png`}>
+                      <Button type="button" variant="outline" size="sm">Download QR</Button>
+                    </a>
+                  ) : null}
+                  {qrProduct ? (
+                    <a href={getScanUrl(qrProduct.id)} target="_blank" rel="noreferrer">
+                      <Button type="button" size="sm">Open Scan URL</Button>
+                    </a>
+                  ) : null}
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+
             {/* Grid Crop Modal */}
             <Dialog open={cropOpen} onOpenChange={setCropOpen}>
               <DialogContent className="max-w-2xl w-full max-h-[90vh] overflow-y-auto">
@@ -1165,6 +1254,9 @@ export default function AdminProducts() {
 
                     <Button size="sm" variant="outline" onClick={() => openEdit(p)}>
                       Edit
+                    </Button>
+                    <Button size="sm" variant="default" onClick={() => openQrModal(p)}>
+                      Generate QR
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => remove(p)}>
                       Delete

@@ -12,6 +12,7 @@ import AdminReports from "@/pages/AdminReports"
 import AdminCategories from "@/pages/AdminCategories"
 import AdminProducts from "@/pages/AdminProducts"
 import AdminCoupons from "@/pages/AdminCoupons"
+import AdminScanner from "@/pages/AdminScanner"
 import Gallery from "@/pages/Gallery"
 import Contact from "@/pages/Contact"
 import About from "@/pages/About"
@@ -26,6 +27,7 @@ import OrderSuccess from "@/pages/OrderSuccess"
 import TrackOrder from "@/pages/TrackOrder"
 import Auth from "@/pages/Auth"
 import AdminOrders from "@/pages/AdminOrders"
+import ScanProductEditor from "@/pages/ScanProductEditor"
 import NotFound from "@/pages/NotFound"
 
 import { CartProvider } from "@/contexts/CartContext"
@@ -147,6 +149,7 @@ function AnimatedRoutes() {
           <Route path="/" element={<Home />} />
           <Route path="/products" element={<Products />} />
           <Route path="/product/:id" element={<ProductDetails />} />
+          <Route path="/scan/:id" element={<ScanProductEditor />} />
           <Route path="/cart" element={<Cart />} />
           <Route path="/auth" element={<Auth />} />
           <Route path="/auth/callback" element={<AuthCallback />} />
@@ -223,6 +226,8 @@ function AnimatedRoutes() {
               </AdminRoute>
             }
           />
+
+          <Route path="/admin/scanner" element={<AdminScanner />} />
 
           <Route path="/order-success/:orderId" element={<OrderSuccess />} />
           <Route path="/track-order" element={<TrackOrder />} />
