@@ -28,6 +28,18 @@
 
     <meta name="google-site-verification" content="6GXUsV0UgCyxxjORu1T072xmVfog8QkSgGnuemWjLww" />
 
+    <!-- ✅ Google Analytics 4 -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-XXXXXXXXXX', {
+        'anonymize_ip': true,
+        'allow_google_signals': false
+      });
+    </script>
+
     <!-- ✅ Open Graph (WhatsApp/Facebook preview) -->
     <meta property="og:title" content="SVV Fancy & General Stores (Ramesh Shop)" />
     <meta
@@ -59,6 +71,54 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="SVV Fancy Stores" />
+
+    <!-- ✅ Schema.org Structured Data (Local Business) -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "LocalBusiness",
+      "name": "Sri Veera Venkateswara Fancy & General Stores",
+      "alternateName": "SVV Fancy Stores",
+      "description": "Fancy items, Stationery, Electrical, Paints, Hardware, Plumbing and school essentials",
+      "url": "https://svvfancystores.app",
+      "telephone": "+919949854891",
+      "email": "svvfancystores@gmail.com",
+      "address": {
+        "@type": "PostalAddress",
+        "streetAddress": "Main Road, Gollavilli",
+        "addressLocality": "Gollavilli",
+        "addressRegion": "Andhra Pradesh",
+        "postalCode": "517571",
+        "addressCountry": "IN"
+      },
+      "geo": {
+        "@type": "GeoCoordinates",
+        "latitude": "16.557943",
+        "longitude": "82.086311"
+      },
+      "openingHoursSpecification": {
+        "@type": "OpeningHoursSpecification",
+        "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+        "opens": "08:30",
+        "closes": "22:00"
+      }
+    }
+    </script>
+
+    <!-- ✅ Schema.org Product -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Store",
+      "name": "SVV Fancy & General Stores",
+      "priceCurrency": "INR",
+      "offers": {
+        "@type": "AggregateOffer",
+        "priceCurrency": "INR",
+        "availability": "https://schema.org/InStock"
+      }
+    }
+    </script>
   </head>
 
   <body>

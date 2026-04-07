@@ -1,5 +1,6 @@
 import * as XLSX from "xlsx"
 import { useEffect, useMemo, useState } from "react"
+import { useNavigate } from "react-router-dom"
 import { supabase } from "@/lib/supabase"
 import { useLanguage } from "@/contexts/LanguageContext"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -98,6 +99,7 @@ type AdminStats = {
 
 export default function AdminOrders() {
   const { t } = useLanguage()
+  const navigate = useNavigate()
   const [orders, setOrders] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -110,6 +112,7 @@ export default function AdminOrders() {
   const [hasNext, setHasNext] = useState(false)
 
   const [stats, setStats] = useState<AdminStats | null>(null)
+  const [selectedOrder, setSelectedOrder] = useState<any | null>(null)
 
   const load = async (pageNum = page, qText = query, s = statusFilter, d = dateFilter) => {
     setLoading(true)
@@ -134,6 +137,7 @@ export default function AdminOrders() {
             payment_id,
             order_items (
               id,
+              product_id,
               quantity,
               price,
               product_name,
@@ -367,9 +371,18 @@ const setStatus = async (orderId: string, status: string) => {
     toast.success("Orders exported successfully ✅")
   }
 
+  const openProductFromOrderItem = (item: any) => {
+    const productId = String(item?.product_id ?? "").trim()
+    if (!productId) {
+      toast.error("Product ID not available for this item")
+      return
+    }
+    navigate(`/product/${productId}`)
+  }
+
   return (
-    <div className="section-padding">
-      <div className="container-custom max-w-5xl mx-auto space-y-6">
+    <div className="min-h-screen bg-gray-50">
+      <div className="p-4 md:p-6 space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="text-3xl font-bold">Admin Orders</h1>
 
@@ -515,72 +528,311 @@ const setStatus = async (orderId: string, status: string) => {
         ) : filteredOrders.length === 0 ? (
           <div className="text-center text-muted-foreground py-10">No orders found.</div>
         ) : (
-          filteredOrders.map((o: any) => {
-            const idShort = String(o.id ?? "").slice(0, 8)
-            const code = String(o.order_code ?? "")
-            const name = String(o.customer_name ?? "")
-            const email = String(o.customer_email ?? "")
-            const payMethod = String(o.payment_method ?? "COD")
-            const payId = String(o.payment_id ?? "")
+          <>
+            {/* Desktop Table View */}
+            <Card className="border-0 shadow-lg hidden md:block">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="border-b bg-gradient-to-r from-slate-100 to-slate-50 sticky top-0">
+                    <tr>
+                      <th className="text-left p-4 font-bold text-slate-700">Order Code</th>
+                      <th className="text-left p-4 font-bold text-slate-700">Customer</th>
+                      <th className="text-left p-4 font-bold text-slate-700">Products</th>
+                      <th className="text-right p-4 font-bold text-slate-700">Total</th>
+                      <th className="text-center p-4 font-bold text-slate-700">Status</th>
+                      <th className="text-center p-4 font-bold text-slate-700">Payment</th>
+                      <th className="text-left p-4 font-bold text-slate-700">Date</th>
+                      <th className="text-center p-4 font-bold text-slate-700">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredOrders.map((o: any) => {
+                      const idShort = String(o.id ?? "").slice(0, 8)
+                      const code = String(o.order_code ?? "")
+                      const name = String(o.customer_name ?? "")
+                      const email = String(o.customer_email ?? "")
+                      const payMethod = String(o.payment_method ?? "COD")
+                      const payId = String(o.payment_id ?? "")
+                      const total = Number(o.total ?? 0)
+                      
+                      const statusColors: { [key: string]: string } = {
+                        pending: "bg-yellow-100 text-yellow-800",
+                        paid: "bg-blue-100 text-blue-800",
+                        shipped: "bg-purple-100 text-purple-800",
+                        delivered: "bg-green-100 text-green-800",
+                        cancelled: "bg-red-100 text-red-800",
+                      }
 
-            return (
-              <Card key={o.id}>
-                <CardHeader>
-                  <CardTitle className="flex items-center justify-between gap-4">
-                    <span>Order #{highlightText(code || idShort, query)}</span>
-                    <span className="text-sm text-muted-foreground">{formatIST(o.created_at)}</span>
-                  </CardTitle>
-                </CardHeader>
+                      const products = o.order_items ?? []
 
-                <CardContent className="space-y-3">
-                  <div className="text-sm flex flex-wrap gap-4">
-                    <p>
-                      <b>Name:</b> {highlightText(name, query)}
-                    </p>
-                    <p>
-                      <b>Email:</b> {highlightText(email, query)}
-                    </p>
-                    <p>
-                      <b>Total:</b> ₹{Number(o.total ?? 0).toFixed(2)}
-                    </p>
-                    <p>
-                      <b>Status:</b> {o.status}
-                    </p>
-                    <p>
-                      <b>Paid via:</b> {payMethod}
-                      {payMethod === "RAZORPAY" && payId ? ` (${payId})` : ""}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    {STATUSES.map((s) => (
-                      <Button key={s} size="sm" variant={o.status === s ? "default" : "outline"} disabled={o.status === s} onClick={() => setStatus(o.id, s)}>
-                        {s}
-                      </Button>
-                    ))}
-                  </div>
-
-                  <div className="border-t pt-3">
-                    <p className="font-semibold mb-2">Items</p>
-                    {o.order_items?.map((it: any) => {
-                      const qty = Number(it.quantity ?? 0)
-                      const price = Number(it.price ?? 0)
-                      const size = String(it.selected_size ?? "").trim()
                       return (
-                        <div key={it.id} className="flex justify-between text-sm">
-                          <span>
-                            {it.product_name ?? "Product"}
-                            {size ? ` • Size: ${size}` : ""} × {qty}
-                          </span>
-                          <span>₹{(price * qty).toFixed(2)}</span>
-                        </div>
+                        <tr key={o.id} className="border-b hover:bg-blue-50 transition">
+                          <td className="p-4">
+                            <span className="font-mono font-bold text-slate-900">
+                              {highlightText(code || idShort, query)}
+                            </span>
+                          </td>
+                          <td className="p-4">
+                            <div>
+                              <p className="font-semibold">{highlightText(name, query)}</p>
+                              <p className="text-xs text-muted-foreground">{highlightText(email, query)}</p>
+                            </div>
+                          </td>
+                          <td className="p-4">
+                            <div className="space-y-2">
+                              {products.length > 0 ? (
+                                products.map((item: any) => (
+                                  <div key={item.id} className="text-xs">
+                                    <button
+                                      type="button"
+                                      onClick={() => openProductFromOrderItem(item)}
+                                      className="font-semibold text-left text-blue-700 leading-snug hover:underline"
+                                    >
+                                      {item.product_name || "Product"}
+                                    </button>
+                                    <p className="text-gray-700">
+                                      {item.selected_size && <span>Size: {item.selected_size} • </span>}
+                                      <span>× {item.quantity}</span>
+                                    </p>
+                                    <p className="font-bold text-gray-800">₹{(Number(item.price ?? 0) * Number(item.quantity ?? 1)).toFixed(2)}</p>
+                                  </div>
+                                ))
+                              ) : (
+                                <span className="text-gray-400 text-xs">No items</span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="p-4 text-right font-bold text-slate-900">₹{total.toFixed(2)}</td>
+                          <td className="p-4 text-center">
+                            <span className={`px-3 py-1 rounded-full text-xs font-bold ${statusColors[o.status] || "bg-gray-100 text-gray-800"}`}>
+                              {o.status}
+                            </span>
+                          </td>
+                          <td className="p-4 text-center text-xs">
+                            <div>{payMethod}</div>
+                            {payMethod === "RAZORPAY" && payId && <div className="truncate text-gray-600">{payId}</div>}
+                          </td>
+                          <td className="p-4 text-xs">{formatIST(o.created_at)}</td>
+                          <td className="p-4 text-center">
+                            <div className="flex gap-1 justify-center flex-wrap">
+                              {STATUSES.map((s) => {
+                                const isDisabled = (
+                                  (s === "pending" && o.status !== "pending") ||
+                                  (s === "paid" && !["pending", "paid"].includes(o.status)) ||
+                                  (s === "shipped" && !["paid", "shipped"].includes(o.status)) ||
+                                  (s === "delivered" && !["shipped", "delivered"].includes(o.status)) ||
+                                  (s === "cancelled" && ["delivered", "cancelled"].includes(o.status))
+                                )
+                                
+                                const isActive = o.status === s
+                                
+                                const btnColors: { [key: string]: string } = {
+                                  pending: "bg-yellow-500 hover:bg-yellow-600",
+                                  paid: "bg-blue-500 hover:bg-blue-600",
+                                  shipped: "bg-purple-500 hover:bg-purple-600",
+                                  delivered: "bg-green-500 hover:bg-green-600",
+                                  cancelled: "bg-red-500 hover:bg-red-600",
+                                }
+
+                                return (
+                                  <button
+                                    key={s}
+                                    onClick={() => setStatus(o.id, s)}
+                                    disabled={isDisabled}
+                                    className={`${btnColors[s]} text-white px-2 py-2 rounded text-xs font-bold transition ${
+                                      isDisabled ? "opacity-40 cursor-not-allowed" : "hover:shadow-md"
+                                    } ${isActive ? "ring-2 ring-offset-1 ring-gray-400" : ""}`}
+                                  >
+                                    {s.charAt(0).toUpperCase() + s.slice(1)}
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          </td>
+                        </tr>
                       )
                     })}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+
+            {/* Mobile Card View - Simple List */}
+            <div className="md:hidden space-y-2">
+              {filteredOrders.map((o: any) => {
+                const idShort = String(o.id ?? "").slice(0, 8)
+                const code = String(o.order_code ?? "")
+                const name = String(o.customer_name ?? "")
+                const total = Number(o.total ?? 0)
+                
+                const statusColors: { [key: string]: string } = {
+                  pending: "bg-yellow-100 text-yellow-800",
+                  paid: "bg-blue-100 text-blue-800",
+                  shipped: "bg-purple-100 text-purple-800",
+                  delivered: "bg-green-100 text-green-800",
+                  cancelled: "bg-red-100 text-red-800",
+                }
+
+                return (
+                  <div
+                    key={o.id}
+                    onClick={() => setSelectedOrder(o)}
+                    className="bg-white border rounded-lg p-3 flex items-center justify-between cursor-pointer hover:bg-blue-50 transition shadow-sm"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold text-sm truncate">{highlightText(code || idShort, query)}</p>
+                      <p className="text-xs text-gray-600 truncate">{name}</p>
+                      <p className="text-xs text-gray-500">₹{total.toFixed(2)}</p>
+                    </div>
+                    <div className="flex flex-col items-end gap-2">
+                      <span className={`px-2 py-1 rounded text-xs font-bold whitespace-nowrap ${statusColors[o.status] || "bg-gray-100 text-gray-800"}`}>
+                        {o.status}
+                      </span>
+                    </div>
                   </div>
-                </CardContent>
-              </Card>
-            )
-          })
+                )
+              })}
+            </div>
+
+            {/* Mobile Detail Modal */}
+            {selectedOrder && (
+              <div className="fixed inset-0 bg-black bg-opacity-40 z-50 md:hidden" onClick={() => setSelectedOrder(null)}>
+                <div
+                  className="fixed bottom-0 left-0 right-0 bg-white rounded-t-lg max-h-[90vh] overflow-y-auto"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {/* Modal Header */}
+                  <div className="sticky top-0 bg-gradient-to-r from-slate-100 to-slate-50 p-4 border-b flex items-center justify-between">
+                    <div>
+                      <p className="font-bold text-lg">{selectedOrder.order_code || String(selectedOrder.id).slice(0, 8)}</p>
+                      <p className="text-xs text-gray-600">{formatIST(selectedOrder.created_at)}</p>
+                    </div>
+                    <button
+                      onClick={() => setSelectedOrder(null)}
+                      className="text-2xl text-gray-600 hover:text-gray-900 font-bold"
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  <div className="p-4 space-y-4">
+                    {/* Customer Info */}
+                    <div className="space-y-2">
+                      <p className="text-sm font-bold text-gray-700">Customer</p>
+                      <div className="bg-gray-50 p-3 rounded">
+                        <p className="text-sm font-semibold">{selectedOrder.customer_name}</p>
+                        <p className="text-xs text-gray-600 break-all">{selectedOrder.customer_email}</p>
+                      </div>
+                    </div>
+
+                    {/* Status */}
+                    <div className="space-y-2">
+                      <p className="text-sm font-bold text-gray-700">Current Status</p>
+                      <div className="bg-gray-50 p-3 rounded">
+                        <p className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${
+                          {
+                            pending: "bg-yellow-100 text-yellow-800",
+                            paid: "bg-blue-100 text-blue-800",
+                            shipped: "bg-purple-100 text-purple-800",
+                            delivered: "bg-green-100 text-green-800",
+                            cancelled: "bg-red-100 text-red-800",
+                          }[selectedOrder.status] || "bg-gray-100 text-gray-800"
+                        }`}>
+                          {selectedOrder.status}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Payment Info */}
+                    <div className="space-y-2">
+                      <p className="text-sm font-bold text-gray-700">Payment</p>
+                      <div className="bg-gray-50 p-3 rounded">
+                        <p><span className="font-semibold">Method:</span> {selectedOrder.payment_method || "COD"}</p>
+                        {selectedOrder.payment_id && <p className="text-xs text-gray-600">ID: {selectedOrder.payment_id}</p>}
+                      </div>
+                    </div>
+
+                    {/* Products */}
+                    <div className="space-y-2">
+                      <p className="text-sm font-bold text-gray-700">Products</p>
+                      <div className="space-y-2">
+                        {(selectedOrder.order_items ?? []).length > 0 ? (
+                          (selectedOrder.order_items ?? []).map((item: any) => (
+                            <div key={item.id} className="bg-blue-50 p-3 rounded border-l-4 border-blue-400">
+                              <button
+                                type="button"
+                                onClick={() => openProductFromOrderItem(item)}
+                                className="font-semibold text-sm text-left text-blue-700 hover:underline"
+                              >
+                                {item.product_name || "Product"}
+                              </button>
+                              <p className="text-gray-700 text-sm">
+                                {item.selected_size && <span>Size: {item.selected_size} • </span>}
+                                <span>× {item.quantity}</span>
+                              </p>
+                              <p className="text-sm font-bold text-blue-700 mt-1">₹{(Number(item.price ?? 0) * Number(item.quantity ?? 1)).toFixed(2)}</p>
+                            </div>
+                          ))
+                        ) : (
+                          <p className="text-gray-400 text-sm">No items</p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Order Total */}
+                    <div className="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-3 rounded">
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm font-semibold">Order Total</p>
+                        <p className="text-xl font-bold">₹{Number(selectedOrder.total ?? 0).toFixed(2)}</p>
+                      </div>
+                    </div>
+
+                    {/* Status Actions */}
+                    <div className="bg-gradient-to-br from-blue-50 to-slate-50 rounded-lg p-4 border border-slate-200 space-y-3">
+                      <p className="text-sm font-bold text-gray-800">Update Status</p>
+                      <div className="grid grid-cols-2 gap-2">
+                        {STATUSES.map((s) => {
+                          const isDisabled = (
+                            (s === "pending" && selectedOrder.status !== "pending") ||
+                            (s === "paid" && !["pending", "paid"].includes(selectedOrder.status)) ||
+                            (s === "shipped" && !["paid", "shipped"].includes(selectedOrder.status)) ||
+                            (s === "delivered" && !["shipped", "delivered"].includes(selectedOrder.status)) ||
+                            (s === "cancelled" && ["delivered", "cancelled"].includes(selectedOrder.status))
+                          )
+                          
+                          const isActive = selectedOrder.status === s
+                          
+                          const btnColors: { [key: string]: string } = {
+                            pending: "bg-yellow-500 hover:bg-yellow-600",
+                            paid: "bg-blue-500 hover:bg-blue-600",
+                            shipped: "bg-purple-500 hover:bg-purple-600",
+                            delivered: "bg-green-500 hover:bg-green-600",
+                            cancelled: "bg-red-500 hover:bg-red-600",
+                          }
+
+                          return (
+                            <button
+                              key={s}
+                              onClick={() => {
+                                setStatus(selectedOrder.id, s)
+                                setSelectedOrder(null)
+                              }}
+                              disabled={isDisabled}
+                              className={`${btnColors[s]} text-white px-3 py-2 rounded font-semibold transition text-sm ${
+                                isDisabled ? "opacity-40 cursor-not-allowed" : "hover:shadow-md active:scale-95"
+                              } ${isActive ? "ring-2 ring-offset-2 ring-gray-400" : ""}`}
+                            >
+                              {s.charAt(0).toUpperCase() + s.slice(1)}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

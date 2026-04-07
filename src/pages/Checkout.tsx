@@ -466,7 +466,7 @@ export default function Checkout() {
 
       clearCart()
       toast.success(`Order placed ✅ ${orderCode ? `(${orderCode})` : ""}`)
-      navigate(`/order-success/${orderId}`, { state: { orderCode, canViewOrders: Boolean(accessToken) } })
+      navigate(`/order-success/${orderId}`, { state: { orderCode, canViewOrders: Boolean(accessToken), orderData: { id: orderId, order_code: orderCode, customer_phone: phone, total_amount: totalPrice, status: "pending" } } })
     } catch (err: any) {
       debugLog("COD checkout error:", err)
       const msg = String(err?.message ?? "").toLowerCase()
@@ -602,7 +602,7 @@ export default function Checkout() {
 
             clearCart()
             toast.success(`Payment successful ✅ ${orderCode ? `(${orderCode})` : ""}`)
-            navigate(`/order-success/${orderId}`, { state: { orderCode, canViewOrders: Boolean(accessToken) } })
+            navigate(`/order-success/${orderId}`, { state: { orderCode, canViewOrders: Boolean(accessToken), orderData: { id: orderId, order_code: orderCode, customer_phone: phone, total_amount: totalPrice, status: "pending" } } })
           } catch (e: any) {
             debugLog("Razorpay verify error:", e)
             toast.error(getFriendlyCheckoutError(e?.message, "razorpay"))

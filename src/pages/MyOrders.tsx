@@ -8,6 +8,7 @@ import { toast } from "sonner"
 
 type OrderItemRow = {
   id: string
+  product_id: string | null
   quantity: number
   price: number
   products: { name: string } | null
@@ -56,8 +57,8 @@ export default function MyOrders() {
       .select(`
         id, order_code, customer_name, customer_email, total, status, created_at,
         order_items (
-          id, quantity, price,
-          products ( name )
+          id, product_id, quantity, price,
+          products ( id, name )
         )
       `)
       .eq("user_id", user.id)
@@ -80,6 +81,7 @@ export default function MyOrders() {
       created_at: o.created_at,
       order_items: (o.order_items ?? []).map((it: any) => ({
         id: it.id,
+        product_id: it.product_id ?? null,
         quantity: it.quantity,
         price: Number(it.price),
         products: it.products ? { name: it.products.name } : null,
@@ -190,7 +192,21 @@ export default function MyOrders() {
                         {order.order_items?.map((it) => (
                           <div key={it.id} className="flex justify-between">
                             <span>
-                              {it.products?.name ?? "Product"} × {it.quantity}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const productId = String(it.product_id ?? "").trim()
+                                  if (!productId) {
+                                    toast.error("Product ID not available for this item")
+                                    return
+                                  }
+                                  navigate(`/product/${productId}`)
+                                }}
+                                className="text-left text-blue-700 hover:underline"
+                              >
+                                {it.products?.name ?? "Product"}
+                              </button>{" "}
+                              × {it.quantity}
                             </span>
                             <span>₹{it.price * it.quantity}</span>
                           </div>

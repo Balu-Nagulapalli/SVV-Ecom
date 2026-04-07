@@ -9,6 +9,7 @@ export default function OrderSuccess() {
   const orderCode = (location.state as any)?.orderCode as string | undefined
   const canViewFromState = Boolean((location.state as any)?.canViewOrders)
   const [hasSession, setHasSession] = useState(false)
+  const [smsSent, setSmsSent] = useState(false)
 
   useEffect(() => {
     let mounted = true
@@ -24,6 +25,52 @@ export default function OrderSuccess() {
       mounted = false
     }
   }, [])
+
+  /* SMS Section - Commented out due to DLT template rejections
+  // Test SMS on order completion
+  useEffect(() => {
+    if (!orderId || smsSent) return
+
+    const sendTestSMS = async () => {
+      try {
+        // Get order data from location state (already available from checkout)
+        const orderData = (location.state as any)?.orderData
+        
+        if (orderData?.customer_phone) {
+          console.log("Testing SMS with order:", orderData)
+          
+          // Get session token (if available)
+          const { data } = await supabase.auth.getSession()
+          const token = data.session?.access_token || ""
+          
+          // Call SMS function
+          const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-order-sms`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              orderId: orderData.id,
+              customerPhone: orderData.customer_phone,
+              orderCode: orderData.order_code,
+              status: "confirmed",
+              amount: orderData.total_amount,
+            }),
+          })
+
+          const result = await response.json()
+          console.log("SMS Response:", result)
+          setSmsSent(true)
+        }
+      } catch (error) {
+        console.error("SMS Test Error:", error)
+      }
+    }
+
+    sendTestSMS()
+  }, [orderId, smsSent, location.state])
+  */
 
   const canViewOrders = canViewFromState || hasSession
 

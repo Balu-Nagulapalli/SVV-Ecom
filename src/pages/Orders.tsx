@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 export default function Orders() {
+  const navigate = useNavigate()
   const [orders, setOrders] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -16,9 +18,10 @@ export default function Orders() {
       .select(`
         *,
         order_items (
+          product_id,
           quantity,
           price,
-          products ( name )
+          products ( id, name )
         )
       `)
       .order('created_at', { ascending: false })
@@ -51,7 +54,18 @@ export default function Orders() {
                   <h3 className="font-semibold">Items:</h3>
                   {order.order_items.map((item: any, i: number) => (
                     <p key={i}>
-                      {item.products.name} × {item.quantity} = ₹{item.price * item.quantity}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const productId = String(item.product_id ?? '').trim()
+                          if (!productId) return
+                          navigate(`/product/${productId}`)
+                        }}
+                        className="text-left text-blue-700 hover:underline"
+                      >
+                        {item.products?.name ?? 'Product'}
+                      </button>{' '}
+                      × {item.quantity} = ₹{item.price * item.quantity}
                     </p>
                   ))}
                 </div>

@@ -1,6 +1,7 @@
 import { BrowserRouter as Router, Routes, Route, useLocation } from "react-router-dom"
 import { AnimatePresence, motion } from "framer-motion"
 import { useEffect, useRef, useState } from "react"
+import { trackPageView } from "@/lib/analytics"
 
 import AuthCallback from "@/pages/AuthCallback"
 import PrivacyPolicy from "./pages/PrivacyPolicy"
@@ -40,6 +41,8 @@ function ScrollToTop() {
   const location = useLocation()
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" })
+    // Track page view with Google Analytics
+    trackPageView(location.pathname, document.title)
   }, [location.pathname])
   return null
 }
