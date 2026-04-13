@@ -171,7 +171,6 @@ export default function Auth() {
     try {
       if (!recaptchaVerifierRef.current) {
         recaptchaVerifierRef.current = new RecaptchaVerifier(
-          auth,
           "recaptcha-container",
           {
             size: "invisible",
@@ -181,7 +180,8 @@ export default function Auth() {
             "error-callback": (err: any) => {
               console.warn("[reCAPTCHA] challenge error:", err);
             },
-          }
+          },
+          auth
         );
       }
 
