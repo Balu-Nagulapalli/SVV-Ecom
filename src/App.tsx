@@ -2,7 +2,6 @@ import { BrowserRouter as Router, Routes, Route, useLocation } from "react-route
 import { AnimatePresence, motion } from "framer-motion"
 import { useEffect, useRef, useState } from "react"
 import { trackPageView } from "@/lib/analytics"
-import { auth } from "@/firebase"
 
 import AuthCallback from "@/pages/AuthCallback"
 import PrivacyPolicy from "./pages/PrivacyPolicy"
@@ -241,10 +240,6 @@ function AnimatedRoutes() {
 }
 
 export default function App() {
-  useEffect(() => {
-    console.log("Firebase Auth Connected", auth)
-  }, [])
-
   return (
     <LanguageProvider>
       <CartProvider>
