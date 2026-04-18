@@ -2,7 +2,6 @@ import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { supabase } from "@/lib/supabase"
 import { useCart } from "@/contexts/CartContext"
-import { useLanguage } from "@/contexts/LanguageContext"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { toast } from "sonner"
@@ -10,6 +9,18 @@ import { toast } from "sonner"
 type PlaceOrderRow = {
   id: string
   order_code: string | null
+  order_id?: string | null
+  tracking_id?: string | null
+  shipping_status?: string | null
+  courier_name?: string | null
+}
+
+type ShipmentResult = {
+  success: boolean
+  tracking_id?: string | null
+  shipping_status?: "created" | "processing"
+  error_code?: string
+  message?: string
 }
 
 type ProfileRow = {
@@ -25,21 +36,38 @@ declare global {
   }
 }
 
-/** ✅ Razorpay fee charged to customer (FAST option: no DB changes) */
-const RZ_FEE_RATE = 0.0236 // 2% + 18% GST = 2.36%
+const DELIVERY_FEE = 79
+const FREE_DELIVERY_THRESHOLD = 1000
+const RAZORPAY_PLATFORM_FEE_RATE = 0.0236
+const CHECKOUT_ORDER_ID_KEY = "svvf_checkout_order_id_v1"
 
 function round2(n: number) {
   return Math.round(n * 100) / 100
 }
 
-function computeRazorpayFinal(total: number) {
-  const fee = round2(total * RZ_FEE_RATE)
-  const finalTotal = round2(total + fee)
-  return { fee, finalTotal }
-}
-
 function debugLog(...args: unknown[]) {
   void args
+}
+
+function getDeliveryFee(cartTotal: number) {
+  return cartTotal >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE
+}
+
+function getRazorpayPlatformFee(cartTotal: number) {
+  return round2(cartTotal * RAZORPAY_PLATFORM_FEE_RATE)
+}
+
+function getOrderId() {
+  const stored = localStorage.getItem(CHECKOUT_ORDER_ID_KEY)
+  if (stored) return stored
+
+  const generated = crypto.randomUUID()
+  localStorage.setItem(CHECKOUT_ORDER_ID_KEY, generated)
+  return generated
+}
+
+function clearOrderId() {
+  localStorage.removeItem(CHECKOUT_ORDER_ID_KEY)
 }
 
 function getFriendlyCheckoutError(raw: unknown, mode: "cod" | "razorpay") {
@@ -76,8 +104,9 @@ async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit = {}
 
 export default function Checkout() {
   const { items, totalPrice, clearCart } = useCart()
-  const { t } = useLanguage()
   const navigate = useNavigate()
+
+  const [checkoutOrderId] = useState(() => getOrderId())
 
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
@@ -85,11 +114,18 @@ export default function Checkout() {
 
   const [phone, setPhone] = useState("")
   const [address, setAddress] = useState("")
+  const [landmark, setLandmark] = useState("")
+  const [city, setCity] = useState("")
+  const [state, setState] = useState("")
+  const [pincode, setPincode] = useState("")
   const [loading, setLoading] = useState(false)
   const [codLoading, setCodLoading] = useState(false)
   const [razorpayLoading, setRazorpayLoading] = useState(false)
   const [locating, setLocating] = useState(false)
   const [mapsUrl, setMapsUrl] = useState<string | null>(null)
+  const [pincodeChecking, setPincodeChecking] = useState(false)
+  const [pincodeServiceable, setPincodeServiceable] = useState<boolean | null>(null)
+  const [pincodeError, setPincodeError] = useState("")
   
   // Coupon state
   const [couponCode, setCouponCode] = useState("")
@@ -159,13 +195,76 @@ export default function Checkout() {
   const validateCommon = () => {
     if (!name.trim()) return "Name is required"
     if (!phone.trim()) return "Phone is required"
+    if (!city.trim()) return "City is required"
+    if (!state.trim()) return "State is required"
     if (!address.trim()) return "Address is required"
+    if (!pincode.trim()) return "Pincode is required"
     if (!items.length) return "Cart is empty"
 
     const phoneClean = phone.trim()
     if (phoneClean.length !== 10) return "Enter a valid 10-digit phone number"
+    const pinClean = pincode.trim()
+    if (!/^[0-9]{6}$/.test(pinClean)) return "Enter a valid 6-digit pincode"
+
+    if (pincodeServiceable === false) return "This pincode is not serviceable"
 
     return null
+  }
+
+  const checkPincode = async () => {
+    const pinClean = pincode.trim()
+    if (!/^[0-9]{6}$/.test(pinClean)) {
+      setPincodeServiceable(false)
+      setPincodeError("Enter a valid 6-digit pincode")
+      return false
+    }
+
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+
+    if (!supabaseUrl) {
+      setPincodeServiceable(false)
+      setPincodeError("Pincode validation is not configured")
+      return false
+    }
+
+    setPincodeChecking(true)
+    try {
+      const response = await fetchWithTimeout(`${supabaseUrl}/functions/v1/check-pincode?pincode=${encodeURIComponent(pinClean)}`, {
+        method: "GET",
+      })
+
+      const body = await response.json().catch(() => ({}))
+      const serviceable = Boolean(response.ok && body?.serviceable)
+      const nextCity = String(body?.city ?? "").trim()
+      const nextState = String(body?.state ?? "").trim()
+
+      setPincodeServiceable(serviceable)
+      if (serviceable) {
+        setCity(nextCity)
+        setState(nextState)
+      } else {
+        setCity("")
+        setState("")
+      }
+      setPincodeError(serviceable ? "" : String(body?.error ?? "This pincode is not serviceable"))
+
+      if (serviceable) {
+        toast.success("Pincode serviceability confirmed")
+      } else {
+        toast.error(String(body?.error ?? "This pincode is not serviceable"))
+      }
+
+      return serviceable
+    } catch (error: any) {
+      setPincodeServiceable(null)
+      setCity("")
+      setState("")
+      setPincodeError(String(error?.message ?? "Unable to validate pincode"))
+      toast.error("Unable to validate pincode")
+      return false
+    } finally {
+      setPincodeChecking(false)
+    }
   }
 
   const applyCoupon = async () => {
@@ -385,88 +484,202 @@ export default function Checkout() {
     }
   }
 
+  const buildShippingAddress = () => ({
+    address: address.trim(),
+    landmark: landmark.trim(),
+    city: city.trim(),
+    state: state.trim(),
+    pincode: pincode.trim(),
+  })
+
+  const buildOrderItems = () =>
+    items.map((it: any) => ({
+      product_id: it.product_id ?? it.id,
+      quantity: it.quantity,
+      size: it.selected_size ?? null,
+    }))
+
+  const submitOrder = async (
+    paymentMethod: "COD" | "Prepaid",
+    paymentId: string,
+    paymentStatus: "pending" | "paid",
+    razorpayFields?: {
+      razorpay_order_id?: string
+      razorpay_payment_id?: string
+      razorpay_signature?: string
+    },
+  ) => {
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+
+    if (!supabaseUrl || !anonKey) {
+      throw new Error("Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY in .env.local")
+    }
+
+    const baseTotal = Number(totalPrice)
+    const discountAmount = appliedCoupon?.discount_amount || 0
+    const cartTotal = round2(baseTotal - discountAmount)
+    const deliveryFee = getDeliveryFee(cartTotal)
+    const razorpayPlatformFee = paymentMethod === "Prepaid" ? getRazorpayPlatformFee(cartTotal) : 0
+    const finalTotal = round2(cartTotal + deliveryFee + razorpayPlatformFee)
+
+    const accessToken = await ensureCheckoutAccessToken()
+    const payloadItems = buildOrderItems()
+    const shippingAddress = buildShippingAddress()
+
+    const response = await fetchWithTimeout(`${supabaseUrl}/functions/v1/razorpay-pay`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: anonKey,
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+      body: JSON.stringify({
+        mode: paymentMethod === "COD" ? "cod" : "verify",
+        order_id: checkoutOrderId,
+        payment_id: paymentId,
+        payment_method: paymentMethod,
+        payment_status: paymentStatus,
+        ...(razorpayFields ?? {}),
+        customer_name: name.trim(),
+        customer_email: email.trim(),
+        customer_phone: phone.trim(),
+        shipping_address: shippingAddress,
+        items: payloadItems,
+        coupon_code: appliedCoupon?.code || null,
+        discount_amount: discountAmount,
+        cart_total: cartTotal,
+        delivery_fee: deliveryFee,
+        final_total: finalTotal,
+      }),
+    })
+
+    const body = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      throw new Error(body?.error ?? "Failed to place order")
+    }
+
+    return {
+      order: body as PlaceOrderRow,
+      cartTotal,
+      deliveryFee,
+      razorpayPlatformFee,
+      finalTotal,
+      discountAmount,
+      shippingAddress,
+    }
+  }
+
+  const createShipment = async (order: PlaceOrderRow, details: { cartTotal: number; deliveryFee: number; platformFee?: number; finalTotal: number; shippingAddress: ReturnType<typeof buildShippingAddress>; paymentMethod: "COD" | "Prepaid"; }) => {
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+
+    if (!supabaseUrl || !anonKey) {
+      return {
+        success: false,
+        error_code: "SHIPPING_FAILED",
+        message: "Delivery temporarily unavailable",
+      } as ShipmentResult
+    }
+
+    try {
+      const response = await fetchWithTimeout(`${supabaseUrl}/functions/v1/create-shipment`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: anonKey,
+        },
+        body: JSON.stringify({
+          order_id: order.order_id ?? checkoutOrderId,
+          name: name.trim(),
+          phone: phone.trim(),
+          address: details.shippingAddress.address,
+          city: details.shippingAddress.city,
+          state: details.shippingAddress.state,
+          pincode: details.shippingAddress.pincode,
+          cart_total: details.cartTotal,
+          delivery_fee: details.deliveryFee,
+          platform_fee: details.platformFee ?? 0,
+          payment_method: details.paymentMethod,
+          final_total: details.finalTotal,
+        }),
+      })
+
+      const body = (await response.json().catch(() => ({}))) as Partial<ShipmentResult>
+      if (!response.ok) {
+        return {
+          success: false,
+          error_code: "SHIPPING_FAILED",
+          message: "Delivery temporarily unavailable",
+        }
+      }
+
+      return {
+        success: Boolean(body?.success),
+        tracking_id: body?.tracking_id ?? null,
+        shipping_status: body?.shipping_status,
+        error_code: body?.error_code,
+        message: body?.message,
+      }
+    } catch (error) {
+      debugLog("createShipment failed", { order_id: order.order_id ?? checkoutOrderId, error })
+      return {
+        success: false,
+        error_code: "SHIPPING_FAILED",
+        message: "Delivery temporarily unavailable",
+      }
+    }
+  }
+
   const handleCOD = async () => {
     const err = validateCommon()
     if (err) return toast.error(err)
 
     setCodLoading(true)
     try {
-      const accessToken = await ensureCheckoutAccessToken()
-
-      // ✅ IMPORTANT: send product_id + size (not cart-line id)
-      const payloadItems = items.map((it: any) => ({
-        product_id: it.product_id ?? it.id,
-        quantity: it.quantity,
-        size: it.selected_size ?? null,
-      }))
-
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-      const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
-
-      const { data, error } = await supabase.rpc("place_order", {
-        p_customer_name: name.trim(),
-        p_customer_email: email.trim(),
-        p_customer_phone: phone.trim(),
-        p_shipping_address: { address: address.trim() },
-        p_payment_id: "COD",
-        p_items: payloadItems,
-        p_coupon_code: appliedCoupon?.code || null,
-      })
-
-      debugLog("place_order RPC response:", { data, error })
-
-      let row = (Array.isArray(data) ? data[0] : data) as PlaceOrderRow | null
-
-      if (error) {
-        const msg = String(error?.message ?? "").toLowerCase()
-        debugLog("place_order error:", error)
-
-        // Guest fallback: place COD via Edge Function using service role backend path.
-        if (msg.includes("not authenticated")) {
-          if (!supabaseUrl || !anonKey) {
-            throw new Error("Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY in .env.local")
-          }
-
-          const codRes = await fetchWithTimeout(`${supabaseUrl}/functions/v1/razorpay-pay`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              apikey: anonKey,
-              ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-            },
-            body: JSON.stringify({
-              mode: "cod",
-              customer_name: name.trim(),
-              customer_email: email.trim(),
-              customer_phone: phone.trim(),
-              shipping_address: { address: address.trim() },
-              items: payloadItems,
-              coupon_code: appliedCoupon?.code || null,
-            }),
-          })
-
-          const codJson = await codRes.json().catch(() => ({}))
-          if (!codRes.ok) {
-            throw new Error(codJson?.error ?? "Failed to place COD order")
-          }
-
-          row = codJson as PlaceOrderRow
-        } else {
-          throw error
-        }
+      if (!(await checkPincode())) {
+        return
       }
 
-      const orderId = row?.id
-      const orderCode = row?.order_code ?? ""
+      const orderResult = await submitOrder("COD", "COD", "pending")
+      const order = orderResult.order
 
-      if (!orderId) throw new Error("Order ID not returned")
+      if (!order?.id) throw new Error("Order ID not returned")
 
-      // ✅ send email
-      void fireOrderEmail(orderId)
+      const shipment = await createShipment(order, {
+        cartTotal: orderResult.cartTotal,
+        deliveryFee: orderResult.deliveryFee,
+        finalTotal: orderResult.finalTotal,
+        shippingAddress: orderResult.shippingAddress,
+        paymentMethod: "COD",
+      })
+
+      const shipmentWarning = !shipment.success
+
+      void fireOrderEmail(order.id)
 
       clearCart()
-      toast.success(`Order placed ✅ ${orderCode ? `(${orderCode})` : ""}`)
-      navigate(`/order-success/${orderId}`, { state: { orderCode, canViewOrders: Boolean(accessToken), orderData: { id: orderId, order_code: orderCode, customer_phone: phone, total_amount: totalPrice, status: "pending" } } })
+      clearOrderId()
+      toast.success(`Order placed ✅ ${order.order_code ? `(${order.order_code})` : ""}`)
+      navigate(`/order-success/${order.id}`, {
+        state: {
+          orderCode: order.order_code ?? "",
+          trackingId: shipment.success ? shipment.tracking_id ?? order.tracking_id ?? null : order.tracking_id ?? null,
+          shippingStatus: shipment.success ? shipment.shipping_status ?? order.shipping_status ?? null : "shipment_failed",
+          shipmentWarning,
+          shipmentWarningMessage: shipmentWarning ? "⚠️ Delivery will be processed shortly. Our team will contact you if needed." : null,
+          finalTotal: orderResult.finalTotal,
+          canViewOrders: Boolean(await ensureCheckoutAccessToken()),
+          orderData: {
+            id: order.id,
+            order_code: order.order_code,
+            customer_phone: phone,
+            total_amount: orderResult.finalTotal,
+            status: shipment.success ? shipment.shipping_status ?? order.shipping_status ?? "pending" : "shipment_failed",
+            tracking_id: shipment.success ? shipment.tracking_id ?? order.tracking_id ?? null : order.tracking_id ?? null,
+          },
+        },
+      })
     } catch (err: any) {
       debugLog("COD checkout error:", err)
       const msg = String(err?.message ?? "").toLowerCase()
@@ -493,7 +706,9 @@ export default function Checkout() {
 
     setRazorpayLoading(true)
     try {
-      const accessToken = await ensureCheckoutAccessToken()
+      if (!(await checkPincode())) {
+        return
+      }
 
       const ok = await loadRazorpayScript()
       if (!ok) {
@@ -501,18 +716,12 @@ export default function Checkout() {
         return
       }
 
-      // ✅ IMPORTANT: send product_id + size (not cart-line id)
-      const payloadItems = items.map((it: any) => ({
-        product_id: it.product_id ?? it.id,
-        quantity: it.quantity,
-        size: it.selected_size ?? null,
-      }))
-
-      // ✅ charge fee to customer
       const baseTotal = Number(totalPrice) // ₹
       const discountAmount = appliedCoupon?.discount_amount || 0
-      const totalAfterCoupon = round2(baseTotal - discountAmount)
-      const { finalTotal } = computeRazorpayFinal(totalAfterCoupon)
+      const cartTotal = round2(baseTotal - discountAmount)
+      const deliveryFee = getDeliveryFee(cartTotal)
+      const razorpayPlatformFee = getRazorpayPlatformFee(cartTotal)
+      const finalTotal = round2(cartTotal + deliveryFee + razorpayPlatformFee)
       const amountPaise = Math.round(finalTotal * 100)
 
       const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
@@ -528,7 +737,6 @@ export default function Checkout() {
         headers: {
           "Content-Type": "application/json",
           apikey: anonKey,
-          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         },
         body: JSON.stringify({
           mode: "create",
@@ -564,45 +772,48 @@ export default function Checkout() {
         },
         handler: async (response: any) => {
           try {
-            // 3) Verify + place PAID order (Edge Function)
-            const verifyRes = await fetchWithTimeout(`${supabaseUrl}/functions/v1/razorpay-pay`, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                apikey: anonKey,
-                ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-              },
-              body: JSON.stringify({
-                mode: "verify",
-                razorpay_order_id: response?.razorpay_order_id,
-                razorpay_payment_id: response?.razorpay_payment_id,
-                razorpay_signature: response?.razorpay_signature,
+            const orderResult = await submitOrder("Prepaid", response?.razorpay_payment_id ?? "", "paid", {
+              razorpay_order_id: response?.razorpay_order_id,
+              razorpay_payment_id: response?.razorpay_payment_id,
+              razorpay_signature: response?.razorpay_signature,
+            })
+            const order = orderResult.order
 
-                customer_name: name.trim(),
-                customer_email: email.trim(),
-                customer_phone: phoneClean,
-                shipping_address: { address: address.trim() },
-
-                items: payloadItems,
-              }),
+            const shipment = await createShipment(order, {
+              cartTotal: orderResult.cartTotal,
+              deliveryFee: orderResult.deliveryFee,
+              platformFee: orderResult.razorpayPlatformFee,
+              finalTotal: orderResult.finalTotal,
+              shippingAddress: orderResult.shippingAddress,
+              paymentMethod: "Prepaid",
             })
 
-            const verifyJson = await verifyRes.json().catch(() => ({}))
-            if (!verifyRes.ok) {
-              throw new Error(verifyJson?.error ?? "Payment verify failed")
-            }
+            const shipmentWarning = !shipment.success
 
-            const orderId = verifyJson?.id
-            const orderCode = verifyJson?.order_code ?? ""
-
-            if (!orderId) throw new Error("Order ID not returned")
-
-            // ✅ send email
-            void fireOrderEmail(orderId)
+            void fireOrderEmail(order.id)
 
             clearCart()
-            toast.success(`Payment successful ✅ ${orderCode ? `(${orderCode})` : ""}`)
-            navigate(`/order-success/${orderId}`, { state: { orderCode, canViewOrders: Boolean(accessToken), orderData: { id: orderId, order_code: orderCode, customer_phone: phone, total_amount: totalPrice, status: "pending" } } })
+            clearOrderId()
+            toast.success(`Payment successful ✅ ${order.order_code ? `(${order.order_code})` : ""}`)
+            navigate(`/order-success/${order.id}`, {
+              state: {
+                orderCode: order.order_code ?? "",
+                trackingId: shipment.success ? shipment.tracking_id ?? order.tracking_id ?? null : order.tracking_id ?? null,
+                shippingStatus: shipment.success ? shipment.shipping_status ?? order.shipping_status ?? null : "shipment_failed",
+                shipmentWarning,
+                shipmentWarningMessage: shipmentWarning ? "⚠️ Delivery will be processed shortly. Our team will contact you if needed." : null,
+                finalTotal: orderResult.finalTotal,
+                canViewOrders: Boolean(await ensureCheckoutAccessToken()),
+                orderData: {
+                  id: order.id,
+                  order_code: order.order_code,
+                  customer_phone: phone,
+                  total_amount: orderResult.finalTotal,
+                  status: shipment.success ? shipment.shipping_status ?? order.shipping_status ?? "paid" : "shipment_failed",
+                  tracking_id: shipment.success ? shipment.tracking_id ?? order.tracking_id ?? null : order.tracking_id ?? null,
+                },
+              },
+            })
           } catch (e: any) {
             debugLog("Razorpay verify error:", e)
             toast.error(getFriendlyCheckoutError(e?.message, "razorpay"))
@@ -625,8 +836,11 @@ export default function Checkout() {
 
   const baseTotal = Number(totalPrice)
   const discountAmount = appliedCoupon?.discount_amount || 0
-  const totalAfterDiscount = round2(baseTotal - discountAmount)
-  const { fee, finalTotal } = computeRazorpayFinal(totalAfterDiscount)
+  const cartTotal = round2(baseTotal - discountAmount)
+  const deliveryFee = getDeliveryFee(cartTotal)
+  const razorpayPlatformFee = getRazorpayPlatformFee(cartTotal)
+  const codFinalTotal = round2(cartTotal + deliveryFee)
+  const razorpayFinalTotal = round2(cartTotal + deliveryFee + razorpayPlatformFee)
 
   return (
     <div className="section-padding">
@@ -671,30 +885,94 @@ export default function Checkout() {
               />
             </div>
 
-            <div>
-              <div className="mb-1 flex items-center justify-between gap-2">
-                <label className="font-medium">Shipping Address <span className="text-red-500">*</span></label>
-                <Button type="button" variant="outline" onClick={handleUseCurrentLocation} disabled={locating || loading}>
-                  {locating ? "Locating..." : "Use Current Location"}
-                </Button>
+            <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+              <div>
+                <label className="block mb-1 font-medium">Pincode <span className="text-red-500">*</span></label>
+                <div className="flex gap-2">
+                  <input
+                    className="w-full border p-2 rounded"
+                    value={pincode}
+                    onChange={(e) => {
+                      setPincode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))
+                      setPincodeServiceable(null)
+                      setPincodeError("")
+                      setCity("")
+                      setState("")
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && pincode.trim().length === 6) {
+                        e.preventDefault()
+                        void checkPincode()
+                      }
+                    }}
+                    onBlur={() => {
+                      if (pincode.trim().length === 6) {
+                        void checkPincode()
+                      }
+                    }}
+                    placeholder="Enter pincode"
+                    inputMode="numeric"
+                  />
+                  <Button type="button" variant="outline" onClick={() => void checkPincode()} disabled={pincodeChecking}>
+                    {pincodeChecking ? "Checking..." : "Check"}
+                  </Button>
+                </div>
               </div>
-              <textarea
-                className="w-full border p-2 rounded"
-                rows={3}
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="Enter delivery address"
-              />
-              {mapsUrl && (
-                <a
-                  href={mapsUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-2 inline-block text-sm font-medium text-primary hover:underline"
-                >
-                  Open in Google Maps
-                </a>
-              )}
+
+              <div className={`rounded border px-3 py-2 text-sm ${pincodeServiceable === true ? "border-green-200 bg-green-50 text-green-700" : pincodeServiceable === false ? "border-red-200 bg-red-50 text-red-700" : "border-slate-200 bg-slate-50 text-slate-600"}`}>
+                {pincodeChecking
+                  ? "Checking delivery availability..."
+                  : pincodeServiceable === true
+                    ? "Delivery Available"
+                    : pincodeServiceable === false
+                      ? "Delivery Not Available"
+                      : "Enter pincode to check delivery availability"}
+              </div>
+
+              {pincodeError && <p className="text-sm text-red-600">{pincodeError}</p>}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block mb-1 font-medium">City <span className="text-red-500">*</span></label>
+                  <input
+                    className="w-full border p-2 rounded bg-slate-50"
+                    value={city}
+                    readOnly
+                    placeholder="Auto-filled from Pincode Check"
+                  />
+                </div>
+
+                <div>
+                  <label className="block mb-1 font-medium">State <span className="text-red-500">*</span></label>
+                  <input
+                    className="w-full border p-2 rounded bg-slate-50"
+                    value={state}
+                    readOnly
+                    placeholder="Auto-filled from Pincode Check"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block mb-1 font-medium">Address Line <span className="text-red-500">*</span></label>
+                <textarea
+                  className="w-full border p-2 rounded"
+                  rows={3}
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="House no, street, area"
+                />
+              </div>
+
+              <div>
+                <label className="block mb-1 font-medium">Landmark</label>
+                <input
+                  className="w-full border p-2 rounded"
+                  value={landmark}
+                  onChange={(e) => setLandmark(e.target.value)}
+                  placeholder="Near temple, opposite school, etc."
+                />
+              </div>
             </div>
 
             {/* Coupon Section */}
@@ -771,29 +1049,36 @@ export default function Checkout() {
               )}
 
               <div className="flex justify-between font-bold mt-2 text-lg border-t pt-2">
-                <span>{appliedCoupon ? "After Discount" : "Total"}</span>
-                <span>₹{totalAfterDiscount.toFixed(2)}</span>
+                <span>Cart Total</span>
+                <span>₹{cartTotal.toFixed(2)}</span>
               </div>
 
               <div className="mt-2 space-y-1 text-sm">
                 <div className="flex justify-between">
-                  <span>Gateway Fee (Razorpay)</span>
-                  <span>₹{fee.toFixed(2)}</span>
+                  <span>Delivery Fee</span>
+                  <span>₹{deliveryFee.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between font-bold">
-                  <span>Final Total (Online)</span>
-                  <span>₹{finalTotal.toFixed(2)}</span>
+                  <span>Final Total</span>
+                  <span>₹{codFinalTotal.toFixed(2)}</span>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  Free delivery applies automatically on orders of ₹{FREE_DELIVERY_THRESHOLD.toFixed(0)} and above.
+                </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <Button type="button" onClick={handleCOD} disabled={codLoading} className="w-full">
+              <Button type="button" onClick={handleCOD} disabled={codLoading || pincodeChecking || pincodeServiceable === false} className="w-full">
                 {codLoading ? "Processing..." : "Place Order (COD)"}
               </Button>
 
-              <Button type="button" onClick={handleRazorpay} disabled={razorpayLoading} className="w-full">
-                {razorpayLoading ? "Processing..." : "Pay Online (Razorpay)"}
+              <Button type="button" onClick={handleRazorpay} disabled={razorpayLoading || pincodeChecking || pincodeServiceable === false} className="w-full">
+                {razorpayLoading
+                  ? "Processing..."
+                  : razorpayPlatformFee > 0
+                    ? `Pay Online (Razorpay +₹${razorpayPlatformFee.toFixed(2)} fee)`
+                    : "Pay Online (Razorpay)"}
               </Button>
             </div>
           </CardContent>

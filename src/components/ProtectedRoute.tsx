@@ -18,7 +18,7 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
 
         if (error) {
           // clear broken auth and send to login
-          await supabase.auth.signOut()
+          await supabase.auth.signOut({ scope: "local" })
           setOk(false)
           setLoading(false)
           navigate("/auth", { replace: true })
@@ -36,7 +36,7 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
         }
       } catch (e) {
         if (cancelled) return
-        await supabase.auth.signOut()
+        await supabase.auth.signOut({ scope: "local" })
         setOk(false)
         setLoading(false)
         navigate("/auth", { replace: true })

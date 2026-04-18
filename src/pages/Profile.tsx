@@ -18,6 +18,7 @@ export default function Profile() {
   const navigate = useNavigate()
   const { t } = useLanguage()
   const [loading, setLoading] = useState(true)
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [user, setUser] = useState<any>(null)
   const [profile, setProfile] = useState<ProfileRow | null>(null)
 
@@ -75,11 +76,17 @@ export default function Profile() {
   }, [navigate])
 
   const handleLogout = async () => {
-    const { error } = await supabase.auth.signOut()
-    if (error) return toast.error(error.message)
+    if (isLoggingOut) return
+    setIsLoggingOut(true)
+
+    const { error } = await supabase.auth.signOut({ scope: "local" })
+    if (error) {
+      setIsLoggingOut(false)
+      return toast.error(error.message)
+    }
 
     toast.success("Logged out ✅")
-    navigate("/")
+    navigate("/", { replace: true })
   }
 
   if (loading) {
@@ -193,9 +200,10 @@ export default function Profile() {
             onClick={handleLogout}
             variant="destructive"
             className="gap-2"
+            disabled={isLoggingOut}
           >
             <LogOut className="h-4 w-4" />
-            Logout
+            {isLoggingOut ? "Logging out..." : "Logout"}
           </Button>
         </div>
       </div>

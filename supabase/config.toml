@@ -21,6 +21,18 @@ entrypoint = "./functions/razorpay-pay/index.ts"
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/razorpay-pay/*.html" ]
 
+[functions.check-pincode]
+enabled = true
+verify_jwt = false
+import_map = "./functions/check-pincode/deno.json"
+entrypoint = "./functions/check-pincode/index.ts"
+
+[functions.create-shipment]
+enabled = true
+verify_jwt = false
+import_map = "./functions/create-shipment/deno.json"
+entrypoint = "./functions/create-shipment/index.ts"
+
 [functions.order-confirmation]
 verify_jwt = false
 import_map = "./functions/order-confirmation/deno.json"

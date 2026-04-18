@@ -7,6 +7,12 @@ export default function OrderSuccess() {
   const { orderId } = useParams()
   const location = useLocation()
   const orderCode = (location.state as any)?.orderCode as string | undefined
+  const trackingId = (location.state as any)?.trackingId as string | undefined
+  const shippingStatus = (location.state as any)?.shippingStatus as string | undefined
+  const shipmentWarning = Boolean((location.state as any)?.shipmentWarning)
+  const shipmentWarningMessage =
+    ((location.state as any)?.shipmentWarningMessage as string | undefined) ??
+    "⚠️ Delivery will be processed shortly. Our team will contact you if needed."
   const canViewFromState = Boolean((location.state as any)?.canViewOrders)
   const [hasSession, setHasSession] = useState(false)
   const [smsSent, setSmsSent] = useState(false)
@@ -84,6 +90,28 @@ export default function OrderSuccess() {
             <p>Your Order Code:</p>
             <p className="font-mono text-lg">{orderCode}</p>
           </>
+        ) : null}
+
+        {trackingId ? (
+          <>
+            <p>Your Tracking ID:</p>
+            <p className="font-mono text-lg break-all">{trackingId}</p>
+            {shippingStatus ? <p className="text-sm text-muted-foreground">Shipping status: {shippingStatus}</p> : null}
+            <a
+              href={`https://www.delhivery.com/track/package/${encodeURIComponent(trackingId)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-block text-sm font-medium text-primary hover:underline"
+            >
+              Track on Delhivery
+            </a>
+          </>
+        ) : null}
+
+        {shipmentWarning ? (
+          <p className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            {shipmentWarningMessage}
+          </p>
         ) : null}
 
         <p>Your Order ID:</p>

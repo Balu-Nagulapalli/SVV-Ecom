@@ -31,6 +31,7 @@ export function Header() {
 
   const [userName, setUserName] = useState<string | null>(null)
   const [userEmail, setUserEmail] = useState<string | null>(null)
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
 
   useEffect(() => {
     const loadSession = async () => {
@@ -71,8 +72,11 @@ export function Header() {
   const isActive = (path: string) => location.pathname === path
 
   const handleLogout = async () => {
+    if (isLoggingOut) return
+    setIsLoggingOut(true)
+
     try {
-      const { error } = await supabase.auth.signOut()
+      const { error } = await supabase.auth.signOut({ scope: "local" })
       if (error) {
         console.error("Logout error:", error)
         toast.error("Logout failed: " + error.message)
@@ -83,17 +87,16 @@ export function Header() {
       setUserName(null)
       setUserEmail(null)
       setIsProfileOpen(false)
-      clearCart()
+      await clearCart()
 
       toast.success("Logged out ✅")
-      
-      // Navigate after brief delay to ensure state is cleared
-      setTimeout(() => {
-        navigate("/")
-      }, 300)
+
+      navigate("/", { replace: true })
     } catch (err: any) {
       console.error("Logout error:", err)
       toast.error("Logout failed: " + (err?.message || "Unknown error"))
+    } finally {
+      setIsLoggingOut(false)
     }
   }
 
@@ -173,6 +176,7 @@ export function Header() {
                     variant="ghost"
                     size="icon"
                     onClick={() => setIsProfileOpen(!isProfileOpen)}
+                    disabled={isLoggingOut}
                     className="relative group p-0"
                   >
                     <Avatar className="h-11 w-11 md:h-12 md:w-12 bg-gradient-to-br from-primary/30 to-primary/10 shadow-md hover:shadow-lg transition-all cursor-pointer">
@@ -284,10 +288,11 @@ export function Header() {
                         {/* Logout */}
                         <button
                           onClick={handleLogout}
+                          disabled={isLoggingOut}
                           className="w-full px-5 py-3.5 text-sm text-left text-destructive hover:bg-destructive/10 flex items-center gap-3 transition-colors duration-200 font-medium"
                         >
                           <LogOut className="h-5 w-5" />
-                          Logout
+                          {isLoggingOut ? "Logging out..." : "Logout"}
                         </button>
                       </div>
                     </div>

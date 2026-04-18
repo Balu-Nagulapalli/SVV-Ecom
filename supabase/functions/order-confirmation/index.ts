@@ -85,6 +85,7 @@ Deno.serve(async (req: Request) => {
     const orderEmail = String((order as any).customer_email ?? "")
     const customerPhone = String((order as any).customer_phone ?? "-")
     const paymentId = String((order as any).payment_id ?? "-")
+    const paymentMethod = String((order as any).payment_method ?? "").toUpperCase()
     const dbStatus = String((order as any).status ?? "").toLowerCase()
     const orderCode = String((order as any).order_code ?? (order as any).id)
 
@@ -111,9 +112,9 @@ Deno.serve(async (req: Request) => {
     }
 
     const effectiveEvent =
-      eventRaw === "shipped" || eventRaw === "delivered"
+      eventRaw === "shipped" || eventRaw === "delivered" || eventRaw === "cancelled"
         ? eventRaw
-        : dbStatus === "shipped" || dbStatus === "delivered"
+        : dbStatus === "shipped" || dbStatus === "delivered" || dbStatus === "cancelled"
           ? dbStatus
           : "confirmed"
 
@@ -125,21 +126,64 @@ Deno.serve(async (req: Request) => {
       return { title, qty, price, size }
     })
 
-    const totalValue = Number((order as any).total ?? (order as any).total_amount ?? 0)
+    const cartTotal = Number((order as any).cart_total ?? (order as any).total ?? 0)
+    const deliveryFee = Number((order as any).delivery_fee ?? 0)
+    const discountAmount = Number((order as any).discount_amount ?? 0)
+    const platformFee = Number((order as any).platform_fee ?? 0)
+    const finalTotalRaw = Number((order as any).final_total ?? (order as any).total_amount ?? NaN)
+    const finalTotal = Number.isFinite(finalTotalRaw)
+      ? finalTotalRaw
+      : Math.max(0, cartTotal - discountAmount + deliveryFee + platformFee)
 
     const subject =
       effectiveEvent === "shipped"
         ? `Shipped: ${orderCode}`
         : effectiveEvent === "delivered"
           ? `Delivered: ${orderCode}`
-          : `Order Confirmed: ${orderCode}`
+          : effectiveEvent === "cancelled"
+            ? `Cancellation Confirmed: ${orderCode}`
+            : `Order Confirmed: ${orderCode}`
 
     const heading =
       effectiveEvent === "shipped"
         ? "Your order is shipped 📦"
         : effectiveEvent === "delivered"
           ? "Your order is delivered ✅"
-          : "Your order is confirmed ✅"
+          : effectiveEvent === "cancelled"
+            ? "Cancellation confirmed"
+            : "Your order is confirmed ✅"
+
+    const cancellationNote =
+      paymentMethod === "PREPAID"
+        ? "If you have already completed the payment, your refund will be processed within 4-5 business days to your original payment method. If the refund is not reflected within this period, please email us at svvfancystores@gmail.com."
+        : "No payment was charged for this order."
+
+    const statusLabel =
+      effectiveEvent === "cancelled"
+        ? "Cancelled"
+        : effectiveEvent === "shipped"
+          ? "Shipped"
+          : effectiveEvent === "delivered"
+            ? "Delivered"
+            : "Confirmed"
+
+    const eventMessageHtml =
+      effectiveEvent === "cancelled"
+        ? `<div style="background:#fff3f3;border:1px solid #f5c2c2;border-radius:10px;padding:12px;margin:0 0 16px 0;color:#6f1d1d">
+            This email confirms that your order has been cancelled.<br/>
+            ${escapeHtml(cancellationNote)}
+          </div>`
+        : ""
+
+    const eventMessageText =
+      effectiveEvent === "cancelled"
+        ? [
+            "This email confirms that your order has been cancelled.",
+            cancellationNote,
+            "If you did not request this cancellation, please reply to this email or contact our support team.",
+            "",
+          ].join("\n")
+        : ""
 
     const htmlItems =
       itemRows.length > 0
@@ -165,10 +209,11 @@ Deno.serve(async (req: Request) => {
         <h2 style="margin:0 0 6px 0">SVV Fancy & General Stores 🛍️</h2>
         <p style="margin:0 0 14px 0;color:#333">Hi ${escapeHtml(customerName)},</p>
         <p style="margin:0 0 16px 0;color:#111;font-weight:600">${heading}</p>
+        ${eventMessageHtml}
 
         <div style="background:#f7f7f7;border:1px solid #eee;border-radius:10px;padding:12px;margin:14px 0">
           <div><b>Order Code:</b> ${escapeHtml(orderCode)}</div>
-          <div><b>Status:</b> ${escapeHtml(effectiveEvent)}</div>
+          <div><b>Status:</b> ${escapeHtml(statusLabel)}</div>
           <div><b>Phone:</b> ${escapeHtml(customerPhone)}</div>
           <div><b>Payment ID:</b> ${escapeHtml(paymentId)}</div>
         </div>
@@ -185,8 +230,33 @@ Deno.serve(async (req: Request) => {
           <tbody>${htmlItems}</tbody>
         </table>
 
-        <div style="text-align:right;font-size:16px;font-weight:700;margin-top:12px">
-          Total: ${money(totalValue)}
+        <div style="margin-top:12px;display:flex;justify-content:flex-end">
+          <table style="min-width:260px;border-collapse:collapse;font-size:14px">
+            <tr>
+              <td style="padding:4px 0;color:#444">Subtotal</td>
+              <td style="padding:4px 0;text-align:right">${money(cartTotal)}</td>
+            </tr>
+            <tr>
+              <td style="padding:4px 0;color:#444">Delivery</td>
+              <td style="padding:4px 0;text-align:right">${money(deliveryFee)}</td>
+            </tr>
+            ${discountAmount > 0 ? `
+            <tr>
+              <td style="padding:4px 0;color:#0f7a35">Discount</td>
+              <td style="padding:4px 0;text-align:right;color:#0f7a35">-${money(discountAmount)}</td>
+            </tr>
+            ` : ""}
+            ${platformFee > 0 ? `
+            <tr>
+              <td style="padding:4px 0;color:#444">Platform Fee</td>
+              <td style="padding:4px 0;text-align:right">${money(platformFee)}</td>
+            </tr>
+            ` : ""}
+            <tr>
+              <td style="padding-top:8px;border-top:1px solid #eee;font-weight:700">Final Total</td>
+              <td style="padding-top:8px;border-top:1px solid #eee;text-align:right;font-weight:700">${money(finalTotal)}</td>
+            </tr>
+          </table>
         </div>
 
         <hr style="border:none;border-top:1px solid #eee;margin:18px 0" />
@@ -210,14 +280,19 @@ Deno.serve(async (req: Request) => {
       heading,
       ``,
       `Order Code: ${orderCode}`,
-      `Status: ${effectiveEvent}`,
+      `Status: ${statusLabel}`,
       `Phone: ${customerPhone}`,
       `Payment ID: ${paymentId}`,
       ``,
+      ...(eventMessageText ? [eventMessageText] : []),
       `Items:`,
       textLines,
       ``,
-      `Total: ${money(totalValue)}`,
+      `Subtotal: ${money(cartTotal)}`,
+      `Delivery: ${money(deliveryFee)}`,
+      ...(discountAmount > 0 ? [`Discount: -${money(discountAmount)}`] : []),
+      ...(platformFee > 0 ? [`Platform Fee: ${money(platformFee)}`] : []),
+      `Final Total: ${money(finalTotal)}`,
       ``,
       `Thanks,`,
       `SVV Fancy & General Stores`,

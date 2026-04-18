@@ -14,6 +14,7 @@ type TrackOrderItem = {
 
 type TrackOrderResult = {
   id: string
+  order_id?: string | null
   order_code: string | null
   customer_name: string | null
   customer_phone: string | null
@@ -22,6 +23,10 @@ type TrackOrderResult = {
   total: number | null
   payment_method: string | null
   payment_id: string | null
+  payment_status?: string | null
+  courier_name?: string | null
+  tracking_id?: string | null
+  shipping_status?: string | null
   created_at: string | null
   items: TrackOrderItem[]
 }
@@ -202,6 +207,21 @@ export default function TrackOrder() {
                 <p><b>Payment Status:</b> {paymentStatus}</p>
                 <p><b>Payment:</b> {paymentLabel}</p>
                 <p><b>Total:</b> Rs {Number(result.total ?? 0).toFixed(2)}</p>
+                {result.tracking_id ? <p><b>Tracking ID:</b> {result.tracking_id}</p> : null}
+                {result.tracking_id ? (
+                  <p>
+                    <b>Tracking URL:</b>{" "}
+                    <a
+                      href={`https://www.delhivery.com/track/package/${encodeURIComponent(result.tracking_id)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-primary hover:underline"
+                    >
+                      Open Delhivery Tracking
+                    </a>
+                  </p>
+                ) : null}
+                {result.shipping_status ? <p><b>Shipping:</b> {result.shipping_status}</p> : null}
               </div>
                 )
               })()}

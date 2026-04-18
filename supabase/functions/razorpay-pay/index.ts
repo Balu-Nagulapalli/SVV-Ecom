@@ -148,8 +148,9 @@ Deno.serve(async (req) => {
       const razorpay_order_id = String(body?.razorpay_order_id ?? "");
       const razorpay_payment_id = String(body?.razorpay_payment_id ?? "");
       const razorpay_signature = String(body?.razorpay_signature ?? "");
+      const orderId = String(body?.order_id ?? "");
 
-      if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      if (!orderId || !razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
         return json({ error: "Missing Razorpay fields" }, 400);
       }
 
@@ -163,6 +164,7 @@ Deno.serve(async (req) => {
       const orderUserId = await resolveOrderUserId(service, userId, customerEmail);
 
       const { data, error } = await service.rpc("place_order_service", {
+        p_order_id: orderId,
         p_user_id: orderUserId,
         p_customer_name: String(body?.customer_name ?? ""),
         p_customer_email: customerEmail,
@@ -170,6 +172,13 @@ Deno.serve(async (req) => {
         p_shipping_address: body?.shipping_address ?? {},
         p_payment_id: razorpay_payment_id,
         p_payment_order_id: razorpay_order_id,
+        p_payment_method: "Prepaid",
+        p_payment_status: String(body?.payment_status ?? "paid"),
+        p_cart_total: Number(body?.cart_total ?? 0),
+        p_delivery_fee: Number(body?.delivery_fee ?? 0),
+        p_discount_amount: Number(body?.discount_amount ?? 0),
+        p_final_total: Number(body?.final_total ?? 0),
+        p_coupon_code: body?.coupon_code ?? null,
         p_items: body?.items,
       });
 
@@ -183,8 +192,14 @@ Deno.serve(async (req) => {
       const service = createClient(supabaseUrl, serviceKey);
       const customerEmail = String(body?.customer_email ?? "");
       const orderUserId = await resolveOrderUserId(service, userId, customerEmail);
+      const orderId = String(body?.order_id ?? "");
+
+      if (!orderId) {
+        return json({ error: "Missing order_id" }, 400);
+      }
 
       const { data, error } = await service.rpc("place_order_service", {
+        p_order_id: orderId,
         p_user_id: orderUserId,
         p_customer_name: String(body?.customer_name ?? ""),
         p_customer_email: customerEmail,
@@ -192,6 +207,13 @@ Deno.serve(async (req) => {
         p_shipping_address: body?.shipping_address ?? {},
         p_payment_id: String(body?.payment_id ?? "COD"),
         p_payment_order_id: null,
+        p_payment_method: "COD",
+        p_payment_status: String(body?.payment_status ?? "pending"),
+        p_cart_total: Number(body?.cart_total ?? 0),
+        p_delivery_fee: Number(body?.delivery_fee ?? 0),
+        p_discount_amount: Number(body?.discount_amount ?? 0),
+        p_final_total: Number(body?.final_total ?? 0),
+        p_coupon_code: body?.coupon_code ?? null,
         p_items: body?.items,
       });
 

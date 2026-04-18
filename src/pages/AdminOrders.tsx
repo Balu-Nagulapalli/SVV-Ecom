@@ -97,6 +97,14 @@ type AdminStats = {
   deliveredOrders: number
 }
 
+type AdminShipmentResponse = {
+  success: boolean
+  tracking_id?: string | null
+  shipping_status?: string
+  error_code?: string
+  message?: string
+}
+
 export default function AdminOrders() {
   const { t } = useLanguage()
   const navigate = useNavigate()
@@ -127,11 +135,20 @@ export default function AdminOrders() {
         .select(
           `
             id,
+            order_id,
             order_code,
             customer_name,
             customer_email,
+            customer_phone,
             total,
             status,
+            shipping_status,
+            tracking_id,
+            courier_name,
+            shipping_address,
+            cart_total,
+            delivery_fee,
+            final_total,
             created_at,
             payment_method,
             payment_id,
@@ -229,7 +246,7 @@ export default function AdminOrders() {
 
   const sendStatusEmail = async (
     orderId: string,
-    event: "shipped" | "delivered"
+    event: "shipped" | "delivered" | "cancelled"
   ) => {
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
     const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -262,7 +279,11 @@ export default function AdminOrders() {
     void out
   }
   
-const setStatus = async (orderId: string, status: string) => {
+const setStatus = async (orderId: string, status: string, currentStatus?: string) => {
+  if (currentStatus === status) {
+    return
+  }
+
   const { error } = await supabase.rpc("admin_update_order_status", {
     p_order_id: orderId,
     p_status: status,
@@ -278,9 +299,68 @@ const setStatus = async (orderId: string, status: string) => {
   load(page, query, statusFilter, dateFilter)
   loadStats()
 
-  // ✅ Send email only for shipped/delivered
-  if (status === "shipped" || status === "delivered") {
+  // ✅ Send email for shipped/delivered/cancelled
+  if (status === "shipped" || status === "delivered" || status === "cancelled") {
     await sendStatusEmail(orderId, status)
+  }
+}
+
+const retryShipment = async (order: any) => {
+  try {
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+
+    if (!supabaseUrl || !anonKey) {
+      toast.error("Shipment retry is not configured")
+      return
+    }
+
+    const shippingAddress = (order?.shipping_address ?? {}) as {
+      address?: string
+      city?: string
+      state?: string
+      pincode?: string
+    }
+
+    if (!order?.order_id) {
+      toast.error("Order ID is missing for shipment retry")
+      return
+    }
+
+    const response = await fetch(`${supabaseUrl}/functions/v1/create-shipment`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: anonKey,
+      },
+      body: JSON.stringify({
+        order_id: order.order_id,
+        name: String(order.customer_name ?? ""),
+        phone: String(order.customer_phone ?? ""),
+        address: String(shippingAddress.address ?? ""),
+        city: String(shippingAddress.city ?? ""),
+        state: String(shippingAddress.state ?? ""),
+        pincode: String(shippingAddress.pincode ?? ""),
+        cart_total: Number(order.cart_total ?? order.total ?? 0),
+        delivery_fee: Number(order.delivery_fee ?? 0),
+        payment_method: String(order.payment_method ?? "Prepaid"),
+        final_total: Number(order.final_total ?? order.total ?? 0),
+      }),
+    })
+
+    const body = (await response.json().catch(() => ({}))) as AdminShipmentResponse
+
+    if (!response.ok || !body.success) {
+      toast.error("Delivery temporarily unavailable")
+      await load(page, query, statusFilter, dateFilter)
+      return
+    }
+
+    toast.success(body.tracking_id ? "Shipment created successfully" : "Shipment queued successfully")
+    await load(page, query, statusFilter, dateFilter)
+  } catch (error: any) {
+    void error
+    toast.error("Delivery temporarily unavailable")
   }
 }
 
@@ -381,13 +461,13 @@ const setStatus = async (orderId: string, status: string) => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="p-4 md:p-6 space-y-6">
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(236,253,245,0.7),_rgba(239,246,255,0.65)_40%,_rgba(248,250,252,1)_100%)]">
+      <div className="p-3 sm:p-4 md:p-6 space-y-5 md:space-y-6 max-w-[1500px] mx-auto">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="text-3xl font-bold">Admin Orders</h1>
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-slate-900">Admin Orders</h1>
 
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={exportToExcel}>
+          <div className="grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
+            <Button variant="outline" onClick={exportToExcel} className="border-slate-300 bg-white/80 backdrop-blur hover:bg-white w-full sm:w-auto">
               Export Excel
             </Button>
 
@@ -398,6 +478,7 @@ const setStatus = async (orderId: string, status: string) => {
                 loadStats()
               }}
               disabled={loading}
+              className="border-slate-300 bg-white/80 backdrop-blur hover:bg-white w-full sm:w-auto"
             >
               {loading ? "Refreshing..." : "Refresh"}
             </Button>
@@ -406,48 +487,48 @@ const setStatus = async (orderId: string, status: string) => {
 
         {stats && (
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-            <Card>
+            <Card className="border-slate-200 shadow-sm bg-white/85 backdrop-blur">
               <CardContent className="p-4 text-center">
-                <div className="text-sm text-muted-foreground">Total Orders</div>
-                <div className="text-2xl font-bold">
+                <div className="text-xs uppercase tracking-wide text-slate-500">Total Orders</div>
+                <div className="text-2xl font-extrabold text-slate-900">
                   <CountUp value={stats.totalOrders} />
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="border-green-200">
+            <Card className="border-emerald-200 bg-emerald-50/70 shadow-sm">
               <CardContent className="p-4 text-center">
-                <div className="text-sm text-green-700">Revenue Collected</div>
-                <div className="text-2xl font-bold text-green-700">
+                <div className="text-xs uppercase tracking-wide text-emerald-700">Revenue Collected</div>
+                <div className="text-2xl font-extrabold text-emerald-800">
                   ₹<CountUp value={stats.revenueCollected} decimals={2} />
                 </div>
-                <div className="text-xs text-muted-foreground mt-1">(Delivered)</div>
+                <div className="text-xs text-emerald-700/70 mt-1">(Delivered)</div>
               </CardContent>
             </Card>
 
-            <Card className="border-orange-200">
+            <Card className="border-amber-200 bg-amber-50/70 shadow-sm">
               <CardContent className="p-4 text-center">
-                <div className="text-sm text-orange-700">Pending Revenue</div>
-                <div className="text-2xl font-bold text-orange-700">
+                <div className="text-xs uppercase tracking-wide text-amber-700">Pending Revenue</div>
+                <div className="text-2xl font-extrabold text-amber-800">
                   ₹<CountUp value={stats.pendingRevenue} decimals={2} />
                 </div>
-                <div className="text-xs text-muted-foreground mt-1">(Pending)</div>
+                <div className="text-xs text-amber-700/70 mt-1">(Pending)</div>
               </CardContent>
             </Card>
 
-            <Card className="border-orange-200">
+            <Card className="border-orange-200 bg-orange-50/70 shadow-sm">
               <CardContent className="p-4 text-center">
-                <div className="text-sm text-orange-700">Pending Orders</div>
-                <div className="text-2xl font-bold text-orange-700">
+                <div className="text-xs uppercase tracking-wide text-orange-700">Pending Orders</div>
+                <div className="text-2xl font-extrabold text-orange-800">
                   <CountUp value={stats.pendingOrders} />
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="border-blue-200">
+            <Card className="border-sky-200 bg-sky-50/70 shadow-sm">
               <CardContent className="p-4 text-center">
-                <div className="text-sm text-blue-700">Delivered Orders</div>
-                <div className="text-2xl font-bold text-blue-700">
+                <div className="text-xs uppercase tracking-wide text-sky-700">Delivered Orders</div>
+                <div className="text-2xl font-extrabold text-sky-800">
                   <CountUp value={stats.deliveredOrders} />
                 </div>
               </CardContent>
@@ -455,13 +536,13 @@ const setStatus = async (orderId: string, status: string) => {
           </div>
         )}
 
-        <Card>
-          <CardContent className="p-4 space-y-4">
+        <Card className="border-slate-200 bg-white/90 backdrop-blur shadow-sm">
+          <CardContent className="p-3 sm:p-4 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="md:col-span-1">
-                <label className="text-sm font-medium">Search (Email / Name / Order Code)</label>
+                <label className="text-xs uppercase tracking-wide font-semibold text-slate-600">Search (Email / Name / Order Code)</label>
                 <input
-                  className="w-full border p-2 rounded mt-1"
+                  className="w-full border border-slate-300 bg-white p-2 rounded-lg mt-1 text-sm outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400"
                   placeholder="ex: svvf, gmail, SVVF-000123"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
@@ -469,8 +550,8 @@ const setStatus = async (orderId: string, status: string) => {
               </div>
 
               <div className="md:col-span-1">
-                <label className="text-sm font-medium">Status</label>
-                <div className="flex flex-wrap gap-2 mt-2">
+                <label className="text-xs uppercase tracking-wide font-semibold text-slate-600">Status</label>
+                <div className="flex gap-2 mt-2 overflow-x-auto pb-1 whitespace-nowrap">
                   <Button size="sm" variant={statusFilter === "all" ? "default" : "outline"} onClick={() => setStatusFilter("all")}>
                     all
                   </Button>
@@ -483,8 +564,8 @@ const setStatus = async (orderId: string, status: string) => {
               </div>
 
               <div className="md:col-span-1">
-                <label className="text-sm font-medium">Date</label>
-                <div className="flex flex-wrap gap-2 mt-2">
+                <label className="text-xs uppercase tracking-wide font-semibold text-slate-600">Date</label>
+                <div className="flex gap-2 mt-2 overflow-x-auto pb-1 whitespace-nowrap">
                   <Button size="sm" variant={dateFilter === "all" ? "default" : "outline"} onClick={() => setDateFilter("all")}>
                     all
                   </Button>
@@ -501,15 +582,15 @@ const setStatus = async (orderId: string, status: string) => {
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-sm text-muted-foreground">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-sm text-slate-500 border-t border-slate-200 pt-3">
               <span>
                 Page <b>{page}</b>
               </span>
-              <div className="flex gap-2">
-                <Button size="sm" variant="outline" onClick={prevPage} disabled={loading || page <= 1}>
+              <div className="grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
+                <Button size="sm" variant="outline" onClick={prevPage} disabled={loading || page <= 1} className="w-full sm:w-auto">
                   Prev
                 </Button>
-                <Button size="sm" variant="outline" onClick={nextPage} disabled={loading || !hasNext}>
+                <Button size="sm" variant="outline" onClick={nextPage} disabled={loading || !hasNext} className="w-full sm:w-auto">
                   Next
                 </Button>
               </div>
@@ -524,28 +605,29 @@ const setStatus = async (orderId: string, status: string) => {
         </Card>
 
         {loading ? (
-          <div className="p-10 text-center">Loading...</div>
+          <div className="p-10 text-center text-slate-600">Loading...</div>
         ) : filteredOrders.length === 0 ? (
-          <div className="text-center text-muted-foreground py-10">No orders found.</div>
+          <div className="text-center text-slate-500 py-10 bg-white/80 rounded-xl border border-slate-200">No orders found.</div>
         ) : (
           <>
             {/* Desktop Table View */}
-            <Card className="border-0 shadow-lg hidden md:block">
-              <div className="overflow-x-auto">
+            <Card className="border border-slate-200 shadow-md hidden md:block overflow-hidden bg-white/95">
+              <div className="overflow-x-auto max-h-[72vh]">
                 <table className="w-full text-sm">
-                  <thead className="border-b bg-gradient-to-r from-slate-100 to-slate-50 sticky top-0">
+                  <thead className="border-b bg-gradient-to-r from-slate-900 to-slate-800 sticky top-0 z-10">
                     <tr>
-                      <th className="text-left p-4 font-bold text-slate-700">Order Code</th>
-                      <th className="text-left p-4 font-bold text-slate-700">Customer</th>
-                      <th className="text-left p-4 font-bold text-slate-700">Products</th>
-                      <th className="text-right p-4 font-bold text-slate-700">Total</th>
-                      <th className="text-center p-4 font-bold text-slate-700">Status</th>
-                      <th className="text-center p-4 font-bold text-slate-700">Payment</th>
-                      <th className="text-left p-4 font-bold text-slate-700">Date</th>
-                      <th className="text-center p-4 font-bold text-slate-700">Actions</th>
+                      <th className="text-left p-4 font-bold text-white/90">Order Code</th>
+                      <th className="text-left p-4 font-bold text-white/90">Customer</th>
+                      <th className="text-left p-4 font-bold text-white/90">Products</th>
+                      <th className="text-right p-4 font-bold text-white/90">Total</th>
+                      <th className="text-center p-4 font-bold text-white/90">Status</th>
+                      <th className="text-center p-4 font-bold text-white/90">Payment</th>
+                      <th className="text-left p-4 font-bold text-white/90">Date</th>
+                      <th className="text-center p-4 font-bold text-white/90">Actions</th>
+                      <th className="text-center p-4 font-bold text-white/90">Shipment</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="[&_tr:nth-child(odd)]:bg-slate-50/45">
                     {filteredOrders.map((o: any) => {
                       const idShort = String(o.id ?? "").slice(0, 8)
                       const code = String(o.order_code ?? "")
@@ -566,15 +648,15 @@ const setStatus = async (orderId: string, status: string) => {
                       const products = o.order_items ?? []
 
                       return (
-                        <tr key={o.id} className="border-b hover:bg-blue-50 transition">
+                        <tr key={o.id} className="border-b border-slate-200 hover:bg-sky-50/60 transition-colors">
                           <td className="p-4">
-                            <span className="font-mono font-bold text-slate-900">
+                            <span className="font-mono font-bold text-slate-900 tracking-tight">
                               {highlightText(code || idShort, query)}
                             </span>
                           </td>
                           <td className="p-4">
                             <div>
-                              <p className="font-semibold">{highlightText(name, query)}</p>
+                              <p className="font-semibold text-slate-900">{highlightText(name, query)}</p>
                               <p className="text-xs text-muted-foreground">{highlightText(email, query)}</p>
                             </div>
                           </td>
@@ -590,11 +672,11 @@ const setStatus = async (orderId: string, status: string) => {
                                     >
                                       {item.product_name || "Product"}
                                     </button>
-                                    <p className="text-gray-700">
+                                    <p className="text-slate-600">
                                       {item.selected_size && <span>Size: {item.selected_size} • </span>}
                                       <span>× {item.quantity}</span>
                                     </p>
-                                    <p className="font-bold text-gray-800">₹{(Number(item.price ?? 0) * Number(item.quantity ?? 1)).toFixed(2)}</p>
+                                    <p className="font-bold text-slate-800">₹{(Number(item.price ?? 0) * Number(item.quantity ?? 1)).toFixed(2)}</p>
                                   </div>
                                 ))
                               ) : (
@@ -614,7 +696,7 @@ const setStatus = async (orderId: string, status: string) => {
                           </td>
                           <td className="p-4 text-xs">{formatIST(o.created_at)}</td>
                           <td className="p-4 text-center">
-                            <div className="flex gap-1 justify-center flex-wrap">
+                            <div className="flex gap-1 justify-center flex-nowrap whitespace-nowrap overflow-x-auto">
                               {STATUSES.map((s) => {
                                 const isDisabled = (
                                   (s === "pending" && o.status !== "pending") ||
@@ -625,6 +707,7 @@ const setStatus = async (orderId: string, status: string) => {
                                 )
                                 
                                 const isActive = o.status === s
+                                const isButtonDisabled = isDisabled || isActive
                                 
                                 const btnColors: { [key: string]: string } = {
                                   pending: "bg-yellow-500 hover:bg-yellow-600",
@@ -637,16 +720,43 @@ const setStatus = async (orderId: string, status: string) => {
                                 return (
                                   <button
                                     key={s}
-                                    onClick={() => setStatus(o.id, s)}
-                                    disabled={isDisabled}
+                                    onClick={() => setStatus(o.id, s, o.status)}
+                                    disabled={isButtonDisabled}
                                     className={`${btnColors[s]} text-white px-2 py-2 rounded text-xs font-bold transition ${
-                                      isDisabled ? "opacity-40 cursor-not-allowed" : "hover:shadow-md"
-                                    } ${isActive ? "ring-2 ring-offset-1 ring-gray-400" : ""}`}
+                                      isButtonDisabled ? "opacity-40 cursor-not-allowed" : "hover:shadow-md"
+                                    } ${isActive ? "ring-2 ring-offset-1 ring-gray-400" : ""} whitespace-nowrap`}
                                   >
                                     {s.charAt(0).toUpperCase() + s.slice(1)}
                                   </button>
                                 )
                               })}
+                            </div>
+                          </td>
+                          <td className="p-4 text-center">
+                            <div className="space-y-2">
+                              <div className="text-xs font-semibold text-slate-700">
+                                {String(o.shipping_status ?? "pending")}
+                              </div>
+                              {o.tracking_id ? (
+                                <a
+                                  href={`https://www.delhivery.com/track/package/${encodeURIComponent(String(o.tracking_id))}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-xs text-primary hover:underline"
+                                >
+                                  Track
+                                </a>
+                              ) : null}
+                              {String(o.shipping_status ?? "") === "shipment_failed" ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => retryShipment(o)}
+                                  className="mt-2 h-7 px-2.5 text-[11px] whitespace-nowrap border-slate-300 bg-white hover:bg-slate-50"
+                                >
+                                  Retry Shipment
+                                </Button>
+                              ) : null}
                             </div>
                           </td>
                         </tr>
@@ -658,12 +768,13 @@ const setStatus = async (orderId: string, status: string) => {
             </Card>
 
             {/* Mobile Card View - Simple List */}
-            <div className="md:hidden space-y-2">
+            <div className="md:hidden space-y-2.5">
               {filteredOrders.map((o: any) => {
                 const idShort = String(o.id ?? "").slice(0, 8)
                 const code = String(o.order_code ?? "")
                 const name = String(o.customer_name ?? "")
                 const total = Number(o.total ?? 0)
+                const shippingStatus = String(o.shipping_status ?? "pending")
                 
                 const statusColors: { [key: string]: string } = {
                   pending: "bg-yellow-100 text-yellow-800",
@@ -677,12 +788,12 @@ const setStatus = async (orderId: string, status: string) => {
                   <div
                     key={o.id}
                     onClick={() => setSelectedOrder(o)}
-                    className="bg-white border rounded-lg p-3 flex items-center justify-between cursor-pointer hover:bg-blue-50 transition shadow-sm"
+                    className="bg-white/95 border border-slate-200 rounded-xl p-3 flex items-start justify-between cursor-pointer hover:bg-sky-50 transition shadow-sm"
                   >
                     <div className="flex-1 min-w-0">
-                      <p className="font-bold text-sm truncate">{highlightText(code || idShort, query)}</p>
-                      <p className="text-xs text-gray-600 truncate">{name}</p>
-                      <p className="text-xs text-gray-500">₹{total.toFixed(2)}</p>
+                      <p className="font-bold text-sm leading-tight truncate">{highlightText(code || idShort, query)}</p>
+                      <p className="text-xs text-gray-600 truncate mt-0.5">{name}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">₹{total.toFixed(2)} • {shippingStatus}</p>
                     </div>
                     <div className="flex flex-col items-end gap-2">
                       <span className={`px-2 py-1 rounded text-xs font-bold whitespace-nowrap ${statusColors[o.status] || "bg-gray-100 text-gray-800"}`}>
@@ -696,30 +807,30 @@ const setStatus = async (orderId: string, status: string) => {
 
             {/* Mobile Detail Modal */}
             {selectedOrder && (
-              <div className="fixed inset-0 bg-black bg-opacity-40 z-50 md:hidden" onClick={() => setSelectedOrder(null)}>
+              <div className="fixed inset-0 bg-slate-950/55 backdrop-blur-[2px] z-50 md:hidden" onClick={() => setSelectedOrder(null)}>
                 <div
-                  className="fixed bottom-0 left-0 right-0 bg-white rounded-t-lg max-h-[90vh] overflow-y-auto"
+                  className="fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl max-h-[88vh] overflow-y-auto border-t border-slate-200 pb-4"
                   onClick={(e) => e.stopPropagation()}
                 >
                   {/* Modal Header */}
-                  <div className="sticky top-0 bg-gradient-to-r from-slate-100 to-slate-50 p-4 border-b flex items-center justify-between">
+                  <div className="sticky top-0 bg-gradient-to-r from-slate-900 to-slate-800 p-4 border-b border-slate-700 flex items-center justify-between">
                     <div>
-                      <p className="font-bold text-lg">{selectedOrder.order_code || String(selectedOrder.id).slice(0, 8)}</p>
-                      <p className="text-xs text-gray-600">{formatIST(selectedOrder.created_at)}</p>
+                      <p className="font-bold text-lg text-white">{selectedOrder.order_code || String(selectedOrder.id).slice(0, 8)}</p>
+                      <p className="text-xs text-white/70">{formatIST(selectedOrder.created_at)}</p>
                     </div>
                     <button
                       onClick={() => setSelectedOrder(null)}
-                      className="text-2xl text-gray-600 hover:text-gray-900 font-bold"
+                      className="text-2xl text-white/70 hover:text-white font-bold"
                     >
                       ×
                     </button>
                   </div>
 
-                  <div className="p-4 space-y-4">
+                  <div className="p-3.5 space-y-3.5">
                     {/* Customer Info */}
                     <div className="space-y-2">
                       <p className="text-sm font-bold text-gray-700">Customer</p>
-                      <div className="bg-gray-50 p-3 rounded">
+                      <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
                         <p className="text-sm font-semibold">{selectedOrder.customer_name}</p>
                         <p className="text-xs text-gray-600 break-all">{selectedOrder.customer_email}</p>
                       </div>
@@ -728,7 +839,7 @@ const setStatus = async (orderId: string, status: string) => {
                     {/* Status */}
                     <div className="space-y-2">
                       <p className="text-sm font-bold text-gray-700">Current Status</p>
-                      <div className="bg-gray-50 p-3 rounded">
+                      <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
                         <p className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${
                           {
                             pending: "bg-yellow-100 text-yellow-800",
@@ -743,10 +854,41 @@ const setStatus = async (orderId: string, status: string) => {
                       </div>
                     </div>
 
+                    {/* Shipment */}
+                    <div className="space-y-2">
+                      <p className="text-sm font-bold text-gray-700">Shipment</p>
+                      <div className="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-2">
+                        <p>
+                          <span className="font-semibold">Shipping Status:</span>{" "}
+                          {String(selectedOrder.shipping_status ?? "pending")}
+                        </p>
+                        {selectedOrder.tracking_id ? (
+                          <a
+                            href={`https://www.delhivery.com/track/package/${encodeURIComponent(String(selectedOrder.tracking_id))}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-sm text-primary hover:underline"
+                          >
+                            Track on Delhivery
+                          </a>
+                        ) : null}
+                        {String(selectedOrder.shipping_status ?? "") === "shipment_failed" ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void retryShipment(selectedOrder)}
+                            className="mt-2 h-8 px-3 text-xs whitespace-nowrap border-slate-300 bg-white hover:bg-slate-50"
+                          >
+                            Retry Shipment
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+
                     {/* Payment Info */}
                     <div className="space-y-2">
                       <p className="text-sm font-bold text-gray-700">Payment</p>
-                      <div className="bg-gray-50 p-3 rounded">
+                      <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
                         <p><span className="font-semibold">Method:</span> {selectedOrder.payment_method || "COD"}</p>
                         {selectedOrder.payment_id && <p className="text-xs text-gray-600">ID: {selectedOrder.payment_id}</p>}
                       </div>
@@ -758,7 +900,7 @@ const setStatus = async (orderId: string, status: string) => {
                       <div className="space-y-2">
                         {(selectedOrder.order_items ?? []).length > 0 ? (
                           (selectedOrder.order_items ?? []).map((item: any) => (
-                            <div key={item.id} className="bg-blue-50 p-3 rounded border-l-4 border-blue-400">
+                            <div key={item.id} className="bg-sky-50/80 p-3 rounded-lg border border-sky-200">
                               <button
                                 type="button"
                                 onClick={() => openProductFromOrderItem(item)}
@@ -780,7 +922,7 @@ const setStatus = async (orderId: string, status: string) => {
                     </div>
 
                     {/* Order Total */}
-                    <div className="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-3 rounded">
+                    <div className="bg-gradient-to-r from-slate-900 to-indigo-900 text-white p-3 rounded-xl shadow-sm">
                       <div className="flex items-center justify-between">
                         <p className="text-sm font-semibold">Order Total</p>
                         <p className="text-xl font-bold">₹{Number(selectedOrder.total ?? 0).toFixed(2)}</p>
@@ -788,9 +930,9 @@ const setStatus = async (orderId: string, status: string) => {
                     </div>
 
                     {/* Status Actions */}
-                    <div className="bg-gradient-to-br from-blue-50 to-slate-50 rounded-lg p-4 border border-slate-200 space-y-3">
+                    <div className="bg-gradient-to-br from-sky-50 to-indigo-50 rounded-xl p-4 border border-sky-200 space-y-3">
                       <p className="text-sm font-bold text-gray-800">Update Status</p>
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
                         {STATUSES.map((s) => {
                           const isDisabled = (
                             (s === "pending" && selectedOrder.status !== "pending") ||
@@ -801,6 +943,7 @@ const setStatus = async (orderId: string, status: string) => {
                           )
                           
                           const isActive = selectedOrder.status === s
+                          const isButtonDisabled = isDisabled || isActive
                           
                           const btnColors: { [key: string]: string } = {
                             pending: "bg-yellow-500 hover:bg-yellow-600",
@@ -814,13 +957,13 @@ const setStatus = async (orderId: string, status: string) => {
                             <button
                               key={s}
                               onClick={() => {
-                                setStatus(selectedOrder.id, s)
+                                setStatus(selectedOrder.id, s, selectedOrder.status)
                                 setSelectedOrder(null)
                               }}
-                              disabled={isDisabled}
+                              disabled={isButtonDisabled}
                               className={`${btnColors[s]} text-white px-3 py-2 rounded font-semibold transition text-sm ${
-                                isDisabled ? "opacity-40 cursor-not-allowed" : "hover:shadow-md active:scale-95"
-                              } ${isActive ? "ring-2 ring-offset-2 ring-gray-400" : ""}`}
+                                isButtonDisabled ? "opacity-40 cursor-not-allowed" : "hover:shadow-md active:scale-95"
+                              } ${isActive ? "ring-2 ring-offset-2 ring-gray-400" : ""} whitespace-nowrap shrink-0`}
                             >
                               {s.charAt(0).toUpperCase() + s.slice(1)}
                             </button>

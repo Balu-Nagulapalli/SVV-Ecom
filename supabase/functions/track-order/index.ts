@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
 
     const service = createClient(supabaseUrl, serviceKey);
 
-    const baseSelect = "id,order_code,customer_name,customer_phone,customer_email,status,total,payment_method,payment_id,created_at";
+    const baseSelect = "id,order_id,order_code,customer_name,customer_phone,customer_email,status,total,payment_method,payment_id,payment_status,courier_name,tracking_id,shipping_status,created_at";
 
     const { data: candidates, error: listErr } = await service
       .from("orders")

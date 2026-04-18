@@ -144,6 +144,26 @@ export default function AdminCoupons() {
     }
   }
 
+  const handleToggleActive = async (id: string, currentStatus: boolean) => {
+    try {
+      const { error } = await supabase
+        .from("coupons")
+        .update({ is_active: !currentStatus })
+        .eq("id", id)
+
+      if (error) throw error
+      
+      // Update local state immediately
+      setCoupons(coupons.map(c => 
+        c.id === id ? { ...c, is_active: !currentStatus } : c
+      ))
+      
+      toast.success(`Coupon ${!currentStatus ? "activated" : "deactivated"}!`)
+    } catch (e: any) {
+      toast.error("Failed to toggle coupon status: " + (e?.message || "Unknown error"))
+    }
+  }
+
   const handleDelete = async (id: string) => {
     if (!confirm("Are you sure you want to delete this coupon?")) return
 
@@ -165,8 +185,8 @@ export default function AdminCoupons() {
     <div className="section-padding">
       <div className="container-custom">
         <Card>
-          <CardHeader className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-            <CardTitle className="text-xl md:text-2xl">Manage Coupons</CardTitle>
+          <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between pb-3">
+            <CardTitle className="text-lg sm:text-2xl">Manage Coupons</CardTitle>
             <Button
               onClick={() => {
                 resetForm()
@@ -174,9 +194,9 @@ export default function AdminCoupons() {
               }}
               variant="default"
               size="sm"
-              className="w-full md:w-auto"
+              className="w-full sm:w-auto"
             >
-              + New Coupon
+              New Coupon
             </Button>
           </CardHeader>
 
@@ -218,15 +238,16 @@ export default function AdminCoupons() {
                             {new Date(coupon.valid_until).toLocaleDateString()}
                           </td>
                           <td className="p-3">
-                            <span
-                              className={`inline-block px-2 py-1 rounded text-xs font-semibold ${
+                            <button
+                              onClick={() => handleToggleActive(coupon.id, coupon.is_active)}
+                              className={`inline-block px-2 py-1 rounded text-xs font-semibold cursor-pointer transition-all hover:opacity-80 ${
                                 coupon.is_active
                                   ? "bg-green-100 text-green-800"
                                   : "bg-red-100 text-red-800"
                               }`}
                             >
                               {coupon.is_active ? "Active" : "Inactive"}
-                            </span>
+                            </button>
                           </td>
                           <td className="p-3 space-x-2 flex">
                             <Button
@@ -251,61 +272,62 @@ export default function AdminCoupons() {
                 </div>
 
                 {/* Mobile Card View */}
-                <div className="md:hidden space-y-3">
+                <div className="md:hidden space-y-2">
                   {coupons.map((coupon) => (
                     <div
                       key={coupon.id}
-                      className="border rounded-lg p-4 bg-secondary/30 space-y-3"
+                      className="border border-slate-200 rounded-lg bg-white p-3"
                     >
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <p className="text-xs text-muted-foreground uppercase">Code</p>
-                          <p className="font-bold text-lg">{coupon.code}</p>
+                      {/* Code and Status Row */}
+                      <div className="flex items-center justify-between mb-3">
+                        <div className="flex-1">
+                          <p className="font-semibold text-base">{coupon.code}</p>
                         </div>
-                        <span
-                          className={`inline-block px-2 py-1 rounded text-xs font-semibold ${
+                        <button
+                          onClick={() => handleToggleActive(coupon.id, coupon.is_active)}
+                          className={`px-2 py-1 rounded text-xs font-medium cursor-pointer ${
                             coupon.is_active
-                              ? "bg-green-100 text-green-800"
-                              : "bg-red-100 text-red-800"
+                              ? "bg-green-100 text-green-700"
+                              : "bg-red-100 text-red-700"
                           }`}
                         >
                           {coupon.is_active ? "Active" : "Inactive"}
-                        </span>
+                        </button>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
-                          <p className="text-xs text-muted-foreground">Discount</p>
-                          <p className="font-semibold">
+                      {/* Simple Details */}
+                      <div className="space-y-2 text-sm">
+                        <div className="flex justify-between">
+                          <span className="text-slate-600">Discount:</span>
+                          <span className="font-semibold">
                             {coupon.discount_type === "percentage"
                               ? `${coupon.discount_value}%`
                               : `₹${coupon.discount_value}`}
-                          </p>
+                          </span>
                         </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">Min Order</p>
-                          <p className="font-semibold">₹{coupon.min_order_value}</p>
+                        <div className="flex justify-between">
+                          <span className="text-slate-600">Uses:</span>
+                          <span className="font-semibold">{coupon.uses_count}/{coupon.max_uses || "∞"}</span>
                         </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">Uses</p>
-                          <p className="font-semibold">
-                            {coupon.uses_count}/{coupon.max_uses || "∞"}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">Valid Until</p>
-                          <p className="font-semibold text-sm">
-                            {new Date(coupon.valid_until).toLocaleDateString()}
-                          </p>
+                        <div className="flex justify-between">
+                          <span className="text-slate-600">Valid Until:</span>
+                          <span className="font-semibold">
+                            {new Date(coupon.valid_until).toLocaleDateString("en-IN", {
+                              month: "short",
+                              day: "numeric",
+                              year: "2-digit"
+                            })}
+                          </span>
                         </div>
                       </div>
 
-                      <div className="flex gap-2 pt-2">
+                      {/* Action Buttons */}
+                      <div className="flex gap-2 mt-3">
                         <Button
                           onClick={() => openEdit(coupon)}
                           variant="outline"
                           size="sm"
-                          className="flex-1"
+                          className="flex-1 text-xs"
                         >
                           Edit
                         </Button>
@@ -313,7 +335,7 @@ export default function AdminCoupons() {
                           onClick={() => handleDelete(coupon.id)}
                           variant="destructive"
                           size="sm"
-                          className="flex-1"
+                          className="flex-1 text-xs"
                         >
                           Delete
                         </Button>
@@ -328,28 +350,28 @@ export default function AdminCoupons() {
 
         {/* Create/Edit Coupon Dialog */}
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogContent className="max-w-full md:max-w-md p-4 md:p-6">
+          <DialogContent className="max-w-full sm:max-w-md mx-2 sm:mx-0 p-4 sm:p-6">
             <DialogHeader>
-              <DialogTitle>{editingId ? "Edit Coupon" : "Create New Coupon"}</DialogTitle>
+              <DialogTitle>{editingId ? "Edit Coupon" : "Create Coupon"}</DialogTitle>
             </DialogHeader>
 
-            <div className="space-y-4 max-h-[70vh] overflow-y-auto">
+            <div className="space-y-3 max-h-[65vh] overflow-y-auto">
               <div>
-                <label className="block mb-1 font-medium text-sm">Coupon Code</label>
+                <label className="block mb-1 text-sm font-medium">Code</label>
                 <input
                   type="text"
-                  className="w-full border p-2 rounded text-base"
+                  className="w-full border border-slate-300 p-2 rounded text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
                   value={form.code}
                   onChange={(e) => setForm({ ...form, code: e.target.value })}
-                  placeholder="e.g., SUMMER20"
+                  placeholder="SUMMER20"
                   disabled={!!editingId}
                 />
               </div>
 
               <div>
-                <label className="block mb-1 font-medium text-sm">Discount Type</label>
+                <label className="block mb-1 text-sm font-medium">Discount Type</label>
                 <select
-                  className="w-full border p-2 rounded text-base"
+                  className="w-full border border-slate-300 p-2 rounded text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
                   value={form.discount_type}
                   onChange={(e) =>
                     setForm({
@@ -364,12 +386,10 @@ export default function AdminCoupons() {
               </div>
 
               <div>
-                <label className="block mb-1 font-medium text-sm">
-                  Discount Value {form.discount_type === "percentage" ? "(%)" : "(₹)"}
-                </label>
+                <label className="block mb-1 text-sm font-medium">Discount Value</label>
                 <input
                   type="number"
-                  className="w-full border p-2 rounded text-base"
+                  className="w-full border border-slate-300 p-2 rounded text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
                   value={form.discount_value}
                   onChange={(e) => setForm({ ...form, discount_value: e.target.value })}
                   placeholder="0"
@@ -379,24 +399,22 @@ export default function AdminCoupons() {
               </div>
 
               <div>
-                <label className="block mb-1 font-medium text-sm">
-                  Max Uses (Leave empty for unlimited)
-                </label>
+                <label className="block mb-1 text-sm font-medium">Max Uses</label>
                 <input
                   type="number"
-                  className="w-full border p-2 rounded text-base"
+                  className="w-full border border-slate-300 p-2 rounded text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
                   value={form.max_uses}
                   onChange={(e) => setForm({ ...form, max_uses: e.target.value })}
-                  placeholder="e.g., 100"
+                  placeholder="Leave empty for unlimited"
                   min="1"
                 />
               </div>
 
               <div>
-                <label className="block mb-1 font-medium text-sm">Minimum Order Value (₹)</label>
+                <label className="block mb-1 text-sm font-medium">Min Order Value (₹)</label>
                 <input
                   type="number"
-                  className="w-full border p-2 rounded text-base"
+                  className="w-full border border-slate-300 p-2 rounded text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
                   value={form.min_order_value}
                   onChange={(e) => setForm({ ...form, min_order_value: e.target.value })}
                   placeholder="0"
@@ -406,54 +424,56 @@ export default function AdminCoupons() {
               </div>
 
               <div>
-                <label className="block mb-1 font-medium text-sm">Valid From</label>
+                <label className="block mb-1 text-sm font-medium">Valid From</label>
                 <input
                   type="date"
-                  className="w-full border p-2 rounded text-base"
+                  className="w-full border border-slate-300 p-2 rounded text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
                   value={form.valid_from}
                   onChange={(e) => setForm({ ...form, valid_from: e.target.value })}
                 />
               </div>
 
               <div>
-                <label className="block mb-1 font-medium text-sm">Valid Until</label>
+                <label className="block mb-1 text-sm font-medium">Valid Until</label>
                 <input
                   type="date"
-                  className="w-full border p-2 rounded text-base"
+                  className="w-full border border-slate-300 p-2 rounded text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
                   value={form.valid_until}
                   onChange={(e) => setForm({ ...form, valid_until: e.target.value })}
                 />
               </div>
 
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="is-active"
-                  checked={form.is_active}
-                  onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
-                  className="cursor-pointer"
-                />
-                <label htmlFor="is-active" className="cursor-pointer font-medium text-sm">
-                  Active
-                </label>
+              <div className="border-t pt-3">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="is-active"
+                    checked={form.is_active}
+                    onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
+                    className="cursor-pointer rounded"
+                  />
+                  <label htmlFor="is-active" className="cursor-pointer text-sm font-medium">
+                    Active
+                  </label>
+                </div>
               </div>
             </div>
 
-            <DialogFooter className="gap-2 pt-4">
+            <DialogFooter className="gap-2 pt-3 flex flex-col-reverse sm:flex-row">
               <Button
                 variant="outline"
                 onClick={() => setIsDialogOpen(false)}
                 disabled={saving}
-                className="flex-1 md:flex-none"
+                size="sm"
               >
                 Cancel
               </Button>
               <Button
                 onClick={handleSave}
                 disabled={saving}
-                className="flex-1 md:flex-none"
+                size="sm"
               >
-                {saving ? "Saving..." : "Save Coupon"}
+                {saving ? "Saving..." : "Save"}
               </Button>
             </DialogFooter>
           </DialogContent>
