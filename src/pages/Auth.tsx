@@ -243,6 +243,13 @@ export default function Auth() {
     return err?.message || "Google sign-in failed";
   };
 
+  const getRedirectURL = () => {
+    if (window.location.hostname === "localhost") {
+      return "http://localhost:8080/auth/callback";
+    }
+    return "https://www.svvfancystores.app/auth/callback";
+  };
+
   const handleGoogleSignIn = async () => {
     setLoading(true);
     resetMessages();
@@ -251,7 +258,7 @@ export default function Auth() {
         provider: "google",
         options: {
           skipBrowserRedirect: true,
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: getRedirectURL(),
         },
       });
       if (error) throw error;

@@ -10,6 +10,15 @@ export default function AuthCallback() {
 
   useEffect(() => {
     const handleSession = async () => {
+      const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(
+        window.location.search
+      )
+
+      if (exchangeError) {
+        navigate("/auth", { replace: true })
+        return
+      }
+
       const { data } = await supabase.auth.getSession()
       const user = data.session?.user
 
